@@ -197,13 +197,16 @@ Historical development environment values should be checked against the latest s
 
 ### **Current working source**
 
+Git repository, also on GitHub at `https://github.com/ashishsing112/jupiter-iq`:
+
 ```
 /home/cdot/Documents/Codex/2026-11-27/
 referenced-chatgpt-conversation-this-is-an/
-work/jupiter-iq-v06
 ```
 
 The above line breaks are for readability; this is one continuous filesystem path.
+
+Since 28 November 2026 the Gradle project is at the repository root (`app/`, `settings.gradle`, `gradlew`). Docs are in `docs/`, the install script is `scripts/install.sh`, and the v0.5 experiment source is in `legacy/v0.5/`. The former `work/jupiter-iq-v06` folder now holds only ignored leftovers. Release APKs, source archives, phone databases and photos remain in the git-ignored `outputs/` folder, so `outputs/` paths in the historical sections below still refer to files on the laptop.
 
 ### **Earlier development workspace**
 

@@ -1,24 +1,15 @@
-# Track source, docs and scripts only. APKs, archives, phone databases
-# (they contain GPS ride traces) and photos stay on disk but out of git.
-/*
-!/.gitignore
-!/README.md
-!/work/
-/work/*
-!/work/jupiter-iq-v06/
-!/work/v05-source/
-!/work/README.md
-!/work/build-install.sh
-!/outputs/
-/outputs/*
-!/outputs/*.md
-!/outputs/*.sh
-!/outputs/*SHA256SUMS*.txt
+# Local release artifacts and old Codex workspaces: APKs, archives,
+# phone databases (they contain GPS ride traces) and photos stay on disk only.
+/outputs/
+/work/
 
 # Build output and local machine files
 .gradle/
 build/
 local.properties
+.idea/
+*.iml
+*.apk
 *.db
 # Pre-git version snapshots; git history replaces them
 *.bak

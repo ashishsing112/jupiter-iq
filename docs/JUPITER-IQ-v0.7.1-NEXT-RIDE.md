@@ -4,7 +4,7 @@ One normal 15–30 minute ride is enough.
 
 Before leaving:
 
-1. Connect the phone by USB, unlock it and run `./install-jupiter-iq-v071.sh` from `outputs/`. The script backs up the database first.
+1. Connect the phone by USB, unlock it and run `scripts/install.sh --build` from the repository root. The script backs up the database to `outputs/backups/` first.
 2. Confirm the heading says **0.7.1 TELEMETRY ALPHA**.
 3. Open **Bluetooth intelligence → Status heartbeat**. Check the overspeed limit (keep 120 unless you set an alert in TVS Connect), then tap **Turn on**.
 4. Enable ride monitoring. Keep TVS Connect closed.

@@ -25,19 +25,18 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 Requirements: Java 17, Android SDK Platform 35 and Build Tools 35.
 
 ```bash
-cd work/jupiter-iq-v06
 ANDROID_HOME=$HOME/Android/Sdk ./gradlew testDebugUnitTest assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. It needs Android 12 (API 31) or newer.
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. It needs Android 12 (API 31) or newer. The repository root opens directly in Android Studio.
 
-To install over USB with debugging enabled:
+To install on a phone connected over USB with debugging enabled:
 
 ```bash
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+scripts/install.sh --build
 ```
 
-`-r` updates in place and keeps existing ride data.
+The script backs up the app's existing database to `outputs/backups/` and then updates in place, keeping ride data.
 
 ## Bluetooth
 
@@ -53,16 +52,17 @@ Frame mappings such as `5A 10` bytes 4–5 ÷ 10 → odometer are **candidates**
 ## Repository layout
 
 ```
-work/jupiter-iq-v06/     Current Android app source (Java, no external dependencies)
-work/v05-source/         Earlier v0.5 Bluetooth experiment app, kept for reference
-outputs/                 Docs, changelogs, install scripts and checksums
+app/              Android app module (Java, no runtime dependencies)
+docs/             Project context, protocol notes, changelogs, ride notes, release checksums
+scripts/          install.sh: back up the phone database and install the debug build
+legacy/v0.5/      Earlier v0.5 Bluetooth experiment app, kept for reference
 ```
 
 Key documents:
 
-- [Master project context](outputs/JUPITER-IQ-MASTER-CONTEXT.md): full history, findings, roadmap and development rules
-- [BLE protocol evidence](outputs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) and [capture architecture](outputs/JUPITER-IQ-BLE-CAPTURE-ARCHITECTURE.md)
-- [v0.7.1 changelog](outputs/JUPITER-IQ-v0.7.1-CHANGELOG.md) and [next-ride checklist](outputs/JUPITER-IQ-v0.7.1-NEXT-RIDE.md)
+- [Master project context](docs/JUPITER-IQ-MASTER-CONTEXT.md): full history, findings, roadmap and development rules
+- [BLE protocol evidence](docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) and [capture architecture](docs/JUPITER-IQ-BLE-CAPTURE-ARCHITECTURE.md)
+- [v0.7.1 changelog](docs/JUPITER-IQ-v0.7.1-CHANGELOG.md) and [next-ride checklist](docs/JUPITER-IQ-v0.7.1-NEXT-RIDE.md)
 
 APKs, phone databases and photos are deliberately not committed.
 

@@ -1,7 +1,9 @@
 package com.jupiteriq.app;
 
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -18,6 +20,14 @@ public final class HistoricalCaptureImporter {
         Result(String id,int rows,int packets,int rejected){sessionId=id;this.rows=rows;this.packets=packets;this.rejected=rejected;}
     }
     private HistoricalCaptureImporter() {}
+
+    /** The picked file's name, e.g. "jupiter-1795768355059.csv"; falls back to the URI's last segment. */
+    public static String displayName(Context context, Uri uri) {
+        try (Cursor c = context.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getString(0);
+        } catch (RuntimeException ignored) {}
+        return String.valueOf(uri.getLastPathSegment());
+    }
 
     public static Result importCsv(Context context, Uri uri, String sourceName) throws IOException {
         ArrayList<Row> rows = new ArrayList<>(); int rejected=0;

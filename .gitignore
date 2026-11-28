@@ -2,6 +2,7 @@
 # (they contain GPS ride traces) and photos stay on disk but out of git.
 /*
 !/.gitignore
+!/README.md
 !/work/
 /work/*
 !/work/jupiter-iq-v06/

@@ -1,0 +1,84 @@
+package com.jupiteriq.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    private static final int PERMISSION_REQUEST = 10, EXPORT_REQUEST = 11;
+    private TextView serviceState, gpsState, bleState, speed, distance, duration, maxSpeed, reliabilityWarning;
+    private Button monitorButton;
+    private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            serviceState.setText(intent.getStringExtra("ride_state"));
+            gpsState.setText(intent.getStringExtra("gps_state"));
+            bleState.setText(intent.getStringExtra("ble_state"));
+            speed.setText(String.format(Locale.ROOT, "%.1f km/h", intent.getFloatExtra("speed_kmh", 0)));
+            distance.setText(String.format(Locale.ROOT, "%.2f km", intent.getFloatExtra("distance_km", 0)));
+            duration.setText(formatDuration(intent.getLongExtra("duration_ms", 0)));
+            maxSpeed.setText(String.format(Locale.ROOT, "%.1f km/h", intent.getFloatExtra("max_speed_kmh", 0)));
+            updateMonitorButton();
+        }
+    };
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,28,28,28);
+        root.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets x=insets.getInsets(WindowInsets.Type.systemBars()); v.setPadding(28+x.left,28+x.top,28+x.right,28+x.bottom); return insets; });
+        root.addView(text("JUPITER IQ  /  0.7 TELEMETRY ALPHA",23));
+        serviceState=text("Monitoring is off",18); root.addView(serviceState);
+        gpsState=text("GPS: monitoring off",15); root.addView(gpsState);
+        bleState=text("BLE: idle (passive mode)",15); root.addView(bleState);
+        reliabilityWarning=text("",13); reliabilityWarning.setPadding(0,10,0,0); root.addView(reliabilityWarning);
+        addLabel(root,"CURRENT SPEED"); speed=metric(root,"0.0 km/h");
+        LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+        distance=metricColumn(row,"DISTANCE","0.00 km"); duration=metricColumn(row,"DURATION","00:00:00"); maxSpeed=metricColumn(row,"MAX SPEED","0.0 km/h");
+        root.addView(row,new LinearLayout.LayoutParams(-1,0,1));
+        monitorButton=button("Enable ride monitoring",this::toggleMonitoring); root.addView(monitorButton);
+        LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL);
+        addWeighted(actions,button("Ride history",()->startActivity(new Intent(this,HistoryActivity.class))));
+        addWeighted(actions,button("Fuel records",()->startActivity(new Intent(this,FuelActivity.class)))); root.addView(actions);
+        root.addView(button("Trip A distance check",()->startActivity(new Intent(this,OdometerActivity.class))));
+        root.addView(button("Bluetooth intelligence",()->startActivity(new Intent(this,BluetoothIntelligenceActivity.class))));
+        root.addView(button("Battery and background settings",this::openBatterySettings));
+        root.addView(button("Export all data (JSON)",this::beginExport));
+        TextView note=text("GPS supplies verified ride speed and route data. Every app-visible BLE payload is preserved before decoding. Native odometer decoding remains provisional; no proprietary scooter commands are sent.",13); note.setPadding(0,18,0,0); root.addView(note);
+        setContentView(root);
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag") @SuppressWarnings("deprecation") @Override protected void onStart(){super.onStart();IntentFilter filter=new IntentFilter(RideMonitoringService.ACTION_STATE);if(Build.VERSION.SDK_INT>=33)registerReceiver(stateReceiver,filter,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(stateReceiver,filter);if(isMonitoring()&&hasPermissions())startForegroundService(new Intent(this,RideMonitoringService.class).setAction(RideMonitoringService.ACTION_START));updateMonitorButton();updateReliabilityWarning();}
+    @Override protected void onStop(){unregisterReceiver(stateReceiver);super.onStop();}
+
+    private void toggleMonitoring(){
+        if(isMonitoring()){
+            getSharedPreferences("jupiter",MODE_PRIVATE).edit().putBoolean("monitoring",false).apply();startService(new Intent(this,RideMonitoringService.class).setAction(RideMonitoringService.ACTION_STOP));updateMonitorButton(); return;
+        }
+        if(!hasPermissions()){requestNeededPermissions();return;}
+        startForegroundService(new Intent(this,RideMonitoringService.class).setAction(RideMonitoringService.ACTION_START));
+        getSharedPreferences("jupiter",MODE_PRIVATE).edit().putBoolean("monitoring",true).apply(); updateMonitorButton();
+    }
+    private boolean hasPermissions(){return checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED&&(Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED);}
+    private void requestNeededPermissions(){if(Build.VERSION.SDK_INT>=33)requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.POST_NOTIFICATIONS},PERMISSION_REQUEST);else requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.ACCESS_FINE_LOCATION},PERMISSION_REQUEST);}
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==PERMISSION_REQUEST&&hasPermissions())toggleMonitoring();else if(request==PERMISSION_REQUEST)new AlertDialog.Builder(this).setTitle("Permissions required").setMessage("Bluetooth observation, precise GPS, and foreground notifications are required for reliable ride monitoring. You can grant them in App info.").setPositiveButton("Open App info",(d,w)->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).setNegativeButton("Cancel",null).show();}
+    private void beginExport(){startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"jupiter-iq-export-"+System.currentTimeMillis()+".json"),EXPORT_REQUEST);}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=EXPORT_REQUEST||result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();new Thread(()->{try{ExportManager.writeJson(this,uri);runOnUiThread(()->Toast.makeText(this,"Export complete",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Export failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}},"JupiterExport").start();}
+    private boolean isMonitoring(){return getSharedPreferences("jupiter",MODE_PRIVATE).getBoolean("monitoring",false);}
+    private void openBatterySettings(){try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));}catch(Exception e){startActivity(new Intent(Settings.ACTION_SETTINGS));}}
+    private void updateReliabilityWarning(){PowerManager p=getSystemService(PowerManager.class);boolean powerSave=p!=null&&p.isPowerSaveMode();boolean exempt=p!=null&&p.isIgnoringBatteryOptimizations(getPackageName());if(powerSave||!exempt)reliabilityWarning.setText("Background warning: Power saving or battery optimisation may interrupt GPS. Open the settings below and allow unrestricted background use for Jupiter IQ.");else reliabilityWarning.setText("Background status: battery optimisation exemption detected.");}
+    private void updateMonitorButton(){if(monitorButton!=null)monitorButton.setText(isMonitoring()?"Stop ride monitoring":"Enable ride monitoring");}
+    private TextView text(String value,float size){TextView v=new TextView(this);v.setText(value);v.setTextSize(size);return v;}
+    private void addLabel(LinearLayout root,String value){TextView v=text(value,12);v.setPadding(0,28,0,0);root.addView(v);}
+    private TextView metric(LinearLayout root,String value){TextView v=text(value,36);root.addView(v);return v;}
+    private TextView metricColumn(LinearLayout row,String label,String value){LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);TextView l=text(label,11),v=text(value,20);col.addView(l);col.addView(v);row.addView(col,new LinearLayout.LayoutParams(0,-2,1));return v;}
+    private Button button(String label,Runnable action){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->action.run());return b;}
+    private void addWeighted(LinearLayout row,View view){row.addView(view,new LinearLayout.LayoutParams(0,-2,1));}
+    private static String formatDuration(long ms){long s=ms/1000;return String.format(Locale.ROOT,"%02d:%02d:%02d",s/3600,(s/60)%60,s%60);}
+}

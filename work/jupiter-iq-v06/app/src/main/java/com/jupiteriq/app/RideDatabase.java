@@ -1,0 +1,274 @@
+package com.jupiteriq.app;
+
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.*;
+import java.text.DateFormat;
+import java.util.*;
+
+public final class RideDatabase extends SQLiteOpenHelper {
+    private static final String NAME = "jupiter_iq.db";
+    private static final int VERSION = 5;
+    // Dashboard photograph observed at approximately 17:47 IST on 28 Nov 2026.
+    private static final long KNOWN_CALIBRATION_END_MS = 1_795_868_279_000L;
+
+    public RideDatabase(Context context) { super(context, NAME, null, VERSION); }
+
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE rides(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,end_ms INTEGER,distance_m REAL NOT NULL DEFAULT 0,duration_ms INTEGER NOT NULL DEFAULT 0,max_speed_mps REAL NOT NULL DEFAULT 0,avg_speed_mps REAL NOT NULL DEFAULT 0,status TEXT NOT NULL,session_closed_ms INTEGER,estimated_end_ms INTEGER,last_valid_gps_ms INTEGER,moving_duration_ms INTEGER NOT NULL DEFAULT 0,stationary_duration_ms INTEGER NOT NULL DEFAULT 0,gps_unavailable_duration_ms INTEGER NOT NULL DEFAULT 0,termination_reason TEXT,termination_confidence TEXT,gps_coverage_percentage REAL,data_quality_status TEXT NOT NULL DEFAULT 'unknown',rejected_points INTEGER NOT NULL DEFAULT 0,rejected_distance_m REAL NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE TABLE location_points(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER NOT NULL,timestamp_ms INTEGER NOT NULL,latitude REAL NOT NULL,longitude REAL NOT NULL,accuracy_m REAL,speed_mps REAL,altitude_m REAL,FOREIGN KEY(ride_id) REFERENCES rides(id))");
+        db.execSQL("CREATE TABLE telemetry(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER,timestamp_ms INTEGER NOT NULL,characteristic TEXT NOT NULL,hex TEXT NOT NULL,frame_type TEXT,candidate_speed_kmh INTEGER,gps_speed_kmh REAL)");
+        db.execSQL("CREATE TABLE fuel_records(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp_ms INTEGER NOT NULL,litres REAL NOT NULL,cost REAL NOT NULL,odometer_km REAL,notes TEXT)");
+        db.execSQL("CREATE TABLE diagnostic_events(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER,timestamp_ms INTEGER NOT NULL,event_type TEXT NOT NULL,detail TEXT)");
+        db.execSQL("CREATE TABLE odometer_checks(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,start_km REAL NOT NULL,end_ms INTEGER,end_km REAL,distance_km REAL,source TEXT NOT NULL DEFAULT 'trip_a')");
+        db.execSQL("CREATE INDEX telemetry_time ON telemetry(timestamp_ms)");
+        db.execSQL("CREATE INDEX points_ride ON location_points(ride_id)");
+        createBleCaptureTables(db);
+    }
+
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE telemetry ADD COLUMN gps_speed_kmh REAL");
+            db.execSQL("CREATE TABLE diagnostic_events(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER,timestamp_ms INTEGER NOT NULL,event_type TEXT NOT NULL,detail TEXT)");
+        }
+        if (oldVersion < 3) {
+            db.execSQL("CREATE TABLE odometer_checks(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,start_km REAL NOT NULL,end_ms INTEGER,end_km REAL,distance_km REAL,source TEXT NOT NULL DEFAULT 'trip_a')");
+        }
+        if (oldVersion < 4) {
+            String[] additions = {
+                "session_closed_ms INTEGER", "estimated_end_ms INTEGER", "last_valid_gps_ms INTEGER",
+                "moving_duration_ms INTEGER NOT NULL DEFAULT 0", "stationary_duration_ms INTEGER NOT NULL DEFAULT 0",
+                "gps_unavailable_duration_ms INTEGER NOT NULL DEFAULT 0", "termination_reason TEXT",
+                "termination_confidence TEXT", "gps_coverage_percentage REAL",
+                "data_quality_status TEXT NOT NULL DEFAULT 'legacy'", "rejected_points INTEGER NOT NULL DEFAULT 0",
+                "rejected_distance_m REAL NOT NULL DEFAULT 0"
+            };
+            for (String column : additions) db.execSQL("ALTER TABLE rides ADD COLUMN " + column);
+            ContentValues calibration = new ContentValues();
+            calibration.put("end_ms", KNOWN_CALIBRATION_END_MS);
+            calibration.put("end_km", 1230.4);
+            calibration.put("distance_km", 27.4);
+            db.update("odometer_checks", calibration, "end_ms IS NULL AND ABS(start_km-1203.0)<0.01 AND source='trip_a'", null);
+        }
+        if (oldVersion < 5) createBleCaptureTables(db);
+    }
+
+    private static void createBleCaptureTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS ble_connection_sessions(id TEXT PRIMARY KEY,start_ms INTEGER NOT NULL,start_elapsed_ns INTEGER NOT NULL,end_ms INTEGER,end_elapsed_ns INTEGER,address TEXT,recording_mode TEXT NOT NULL,end_reason TEXT,packet_count INTEGER NOT NULL DEFAULT 0,byte_count INTEGER NOT NULL DEFAULT 0,import_source TEXT)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS ble_gatt_inventory(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,item_kind TEXT NOT NULL,service_uuid TEXT,characteristic_uuid TEXT,descriptor_uuid TEXT,properties INTEGER,permissions INTEGER,FOREIGN KEY(session_id) REFERENCES ble_connection_sessions(id))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS ble_connection_events(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT,timestamp_ms INTEGER NOT NULL,elapsed_ns INTEGER NOT NULL,event_type TEXT NOT NULL,detail TEXT,callback_status INTEGER,FOREIGN KEY(session_id) REFERENCES ble_connection_sessions(id))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS ble_raw_packets(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,sequence_no INTEGER NOT NULL,timestamp_ms INTEGER NOT NULL,elapsed_ns INTEGER NOT NULL,direction TEXT NOT NULL,event_type TEXT NOT NULL,service_uuid TEXT,characteristic_uuid TEXT,descriptor_uuid TEXT,payload BLOB NOT NULL,payload_hex TEXT NOT NULL,payload_length INTEGER NOT NULL,callback_status INTEGER,operation_id TEXT,frame_key TEXT NOT NULL,decoder_version TEXT NOT NULL,processing_status TEXT NOT NULL DEFAULT 'captured',FOREIGN KEY(session_id) REFERENCES ble_connection_sessions(id))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS ble_frame_statistics(id INTEGER PRIMARY KEY AUTOINCREMENT,session_id TEXT NOT NULL,direction TEXT NOT NULL,frame_key TEXT NOT NULL,payload_length INTEGER NOT NULL,occurrences INTEGER NOT NULL DEFAULT 0,first_ms INTEGER NOT NULL,last_ms INTEGER NOT NULL,UNIQUE(session_id,direction,frame_key,payload_length))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS ble_decoded_values(id INTEGER PRIMARY KEY AUTOINCREMENT,raw_packet_id INTEGER,session_id TEXT NOT NULL,timestamp_ms INTEGER NOT NULL,decoder_name TEXT NOT NULL,decoder_version TEXT NOT NULL,field_name TEXT NOT NULL,numeric_value REAL,text_value TEXT,unit TEXT,confidence TEXT NOT NULL,evidence_status TEXT NOT NULL,FOREIGN KEY(raw_packet_id) REFERENCES ble_raw_packets(id))");
+        db.execSQL("CREATE TABLE IF NOT EXISTS dashboard_observations(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp_ms INTEGER NOT NULL,ride_id INTEGER,session_id TEXT,observation_type TEXT NOT NULL,numeric_value REAL,text_value TEXT,unit TEXT,notes TEXT)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS ble_packets_session_time ON ble_raw_packets(session_id,timestamp_ms)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS ble_packets_frame ON ble_raw_packets(frame_key,payload_length)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS ble_events_session_time ON ble_connection_events(session_id,timestamp_ms)");
+    }
+
+    public synchronized long startRide(long timestamp) {
+        ContentValues v = new ContentValues(); v.put("start_ms", timestamp); v.put("status", "recording");
+        v.put("data_quality_status", "recording"); return getWritableDatabase().insertOrThrow("rides", null, v);
+    }
+
+    public synchronized void closeOrphanedRides(long now) {
+        SQLiteDatabase db = getWritableDatabase();
+        try (Cursor c = db.rawQuery("SELECT r.id,r.start_ms,COALESCE((SELECT MAX(timestamp_ms) FROM location_points p WHERE p.ride_id=r.id),r.start_ms) FROM rides r WHERE r.status='recording'", null)) {
+            while (c.moveToNext()) {
+                long id = c.getLong(0), start = c.getLong(1), estimated = c.getLong(2);
+                ContentValues v = new ContentValues(); v.put("end_ms", estimated); v.put("estimated_end_ms", estimated);
+                v.put("session_closed_ms", now); v.put("duration_ms", Math.max(0, estimated - start));
+                v.put("status", "interrupted"); v.put("termination_reason", "service_restarted");
+                v.put("termination_confidence", "low"); v.put("data_quality_status", "interrupted");
+                db.update("rides", v, "id=?", new String[]{Long.toString(id)});
+            }
+        }
+    }
+
+    public synchronized void addLocation(long rideId, long timestamp, double lat, double lon, float accuracy, float speed, double altitude) {
+        ContentValues v = new ContentValues(); v.put("ride_id", rideId); v.put("timestamp_ms", timestamp);
+        v.put("latitude", lat); v.put("longitude", lon); v.put("accuracy_m", accuracy); v.put("speed_mps", speed); v.put("altitude_m", altitude);
+        getWritableDatabase().insert("location_points", null, v);
+    }
+
+    public synchronized void updateRide(long id, long start, long now, double distance, float maxSpeed,
+                                        long movingMs, long stationaryMs, long gpsUnavailableMs,
+                                        long lastValidGpsMs, int rejectedPoints, double rejectedDistanceM) {
+        ContentValues v = rideValues(start, now, distance, maxSpeed, movingMs, stationaryMs, gpsUnavailableMs,
+                lastValidGpsMs, rejectedPoints, rejectedDistanceM);
+        getWritableDatabase().update("rides", v, "id=?", new String[]{Long.toString(id)});
+    }
+
+    public synchronized void finishRide(long id, long start, long estimatedEnd, long sessionClosed,
+                                        double distance, float maxSpeed, long movingMs, long stationaryMs,
+                                        long gpsUnavailableMs, long lastValidGpsMs, int rejectedPoints,
+                                        double rejectedDistanceM, String reason, String confidence) {
+        long duration = Math.max(0, estimatedEnd - start);
+        ContentValues v = rideValues(start, estimatedEnd, distance, maxSpeed, movingMs, stationaryMs,
+                gpsUnavailableMs, lastValidGpsMs, rejectedPoints, rejectedDistanceM);
+        double coverage = duration <= 0 ? 0 : Math.max(0, Math.min(100, 100.0 * (duration - Math.min(duration, gpsUnavailableMs)) / duration));
+        String quality = confidence.equals("low") || coverage < 60 ? "interrupted" : coverage < 90 ? "partial" : "good";
+        v.put("end_ms", estimatedEnd); v.put("estimated_end_ms", estimatedEnd); v.put("session_closed_ms", sessionClosed);
+        v.put("termination_reason", reason); v.put("termination_confidence", confidence); v.put("gps_coverage_percentage", coverage);
+        v.put("data_quality_status", quality); v.put("status", quality.equals("interrupted") ? "interrupted" : "complete");
+        getWritableDatabase().update("rides", v, "id=?", new String[]{Long.toString(id)});
+    }
+
+    private static ContentValues rideValues(long start, long end, double distance, float maxSpeed,
+                                             long movingMs, long stationaryMs, long gpsUnavailableMs,
+                                             long lastValidGpsMs, int rejectedPoints, double rejectedDistanceM) {
+        ContentValues v = new ContentValues(); long duration = Math.max(0, end - start);
+        v.put("distance_m", distance); v.put("duration_ms", duration); v.put("max_speed_mps", maxSpeed);
+        v.put("avg_speed_mps", distance / Math.max(1, movingMs / 1000.0)); v.put("moving_duration_ms", movingMs);
+        v.put("stationary_duration_ms", stationaryMs); v.put("gps_unavailable_duration_ms", gpsUnavailableMs);
+        v.put("last_valid_gps_ms", lastValidGpsMs); v.put("rejected_points", rejectedPoints); v.put("rejected_distance_m", rejectedDistanceM);
+        return v;
+    }
+
+    public synchronized void addTelemetry(Long rideId, long timestamp, String characteristic, String hex, TelemetryDecoder.Frame frame, float gpsSpeedKmh) {
+        ContentValues v = new ContentValues(); if (rideId == null) v.putNull("ride_id"); else v.put("ride_id", rideId);
+        v.put("timestamp_ms", timestamp); v.put("characteristic", characteristic); v.put("hex", hex); v.put("frame_type", frame.type);
+        if (frame.candidateSpeedKmh != null) v.put("candidate_speed_kmh", frame.candidateSpeedKmh); v.put("gps_speed_kmh", gpsSpeedKmh);
+        getWritableDatabase().insert("telemetry", null, v);
+    }
+
+    public synchronized void addDiagnostic(Long rideId, String type, String detail) {
+        ContentValues v = new ContentValues(); if (rideId == null) v.putNull("ride_id"); else v.put("ride_id", rideId);
+        v.put("timestamp_ms", System.currentTimeMillis()); v.put("event_type", type); v.put("detail", detail);
+        getWritableDatabase().insert("diagnostic_events", null, v);
+    }
+
+    public synchronized void startBleSession(String id, long wallMs, long elapsedNanos, String address, String mode) {
+        ContentValues v = new ContentValues(); v.put("id", id); v.put("start_ms", wallMs); v.put("start_elapsed_ns", elapsedNanos);
+        v.put("address", address); v.put("recording_mode", mode); getWritableDatabase().insertWithOnConflict("ble_connection_sessions", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    public synchronized void endBleSession(String id, long wallMs, long elapsedNanos, String reason) {
+        if (id == null) return; ContentValues v = new ContentValues(); v.put("end_ms", wallMs); v.put("end_elapsed_ns", elapsedNanos); v.put("end_reason", reason);
+        getWritableDatabase().update("ble_connection_sessions", v, "id=?", new String[]{id});
+    }
+
+    public synchronized void addBleEvent(String sessionId, long wallMs, long elapsedNanos, String type, String detail, Integer status) {
+        ContentValues v = new ContentValues(); if (sessionId == null) v.putNull("session_id"); else v.put("session_id", sessionId);
+        v.put("timestamp_ms", wallMs); v.put("elapsed_ns", elapsedNanos); v.put("event_type", type); v.put("detail", detail);
+        if (status == null) v.putNull("callback_status"); else v.put("callback_status", status);
+        getWritableDatabase().insert("ble_connection_events", null, v);
+    }
+
+    public synchronized void addGattItem(String sessionId, String kind, String serviceUuid, String characteristicUuid,
+                                         String descriptorUuid, Integer properties, Integer permissions) {
+        ContentValues v = new ContentValues(); v.put("session_id", sessionId); v.put("item_kind", kind); v.put("service_uuid", serviceUuid);
+        v.put("characteristic_uuid", characteristicUuid); v.put("descriptor_uuid", descriptorUuid);
+        if (properties != null) v.put("properties", properties); if (permissions != null) v.put("permissions", permissions);
+        getWritableDatabase().insert("ble_gatt_inventory", null, v);
+    }
+
+    public synchronized long addRawBlePacket(RawBlePacket packet) {
+        SQLiteDatabase db = getWritableDatabase(); db.beginTransaction();
+        try {
+            ContentValues v = new ContentValues(); v.put("session_id", packet.sessionId); v.put("sequence_no", packet.sequence);
+            v.put("timestamp_ms", packet.timestampMs); v.put("elapsed_ns", packet.elapsedNanos); v.put("direction", packet.direction);
+            v.put("event_type", packet.eventType); v.put("service_uuid", packet.serviceUuid); v.put("characteristic_uuid", packet.characteristicUuid);
+            v.put("descriptor_uuid", packet.descriptorUuid); v.put("payload", packet.payload()); v.put("payload_hex", packet.hex());
+            v.put("payload_length", packet.length()); if (packet.callbackStatus != null) v.put("callback_status", packet.callbackStatus);
+            v.put("operation_id", packet.operationId); v.put("frame_key", packet.frameKey()); v.put("decoder_version", RawBlePacket.DECODER_VERSION);
+            long id = db.insertOrThrow("ble_raw_packets", null, v);
+            db.execSQL("UPDATE ble_connection_sessions SET packet_count=packet_count+1,byte_count=byte_count+? WHERE id=?", new Object[]{packet.length(),packet.sessionId});
+            ContentValues stat = new ContentValues(); stat.put("session_id", packet.sessionId); stat.put("direction", packet.direction);
+            stat.put("frame_key", packet.frameKey()); stat.put("payload_length", packet.length()); stat.put("occurrences", 1);
+            stat.put("first_ms", packet.timestampMs); stat.put("last_ms", packet.timestampMs);
+            long inserted = db.insertWithOnConflict("ble_frame_statistics", null, stat, SQLiteDatabase.CONFLICT_IGNORE);
+            if (inserted == -1) db.execSQL("UPDATE ble_frame_statistics SET occurrences=occurrences+1,last_ms=? WHERE session_id=? AND direction=? AND frame_key=? AND payload_length=?",
+                    new Object[]{packet.timestampMs,packet.sessionId,packet.direction,packet.frameKey(),packet.length()});
+            db.setTransactionSuccessful(); return id;
+        } finally { db.endTransaction(); }
+    }
+
+    public synchronized long importBleSession(String id, long startMs, long endMs, String source) {
+        ContentValues v = new ContentValues(); v.put("id", id); v.put("start_ms", startMs); v.put("start_elapsed_ns", 0L); v.put("end_ms", endMs);
+        v.put("recording_mode", "offline_import"); v.put("end_reason", "historical_import"); v.put("import_source", source);
+        return getWritableDatabase().insertOrThrow("ble_connection_sessions", null, v);
+    }
+
+    public synchronized List<String> bleSessionSummaries() {
+        ArrayList<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT start_ms,COALESCE(end_ms,start_ms),recording_mode,packet_count,byte_count,COALESCE(end_reason,'open'),COALESCE(import_source,'live') FROM ble_connection_sessions ORDER BY start_ms DESC LIMIT 100", null)) {
+            while (c.moveToNext()) out.add(String.format(Locale.ROOT, "%s\n%s • %,d packets • %,d bytes\n%s • %s", DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(c.getLong(0))), c.getString(2), c.getLong(3), c.getLong(4), c.getString(5), c.getString(6)));
+        } return out;
+    }
+
+    public synchronized List<String> bleFrameSummaries() {
+        ArrayList<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT direction,frame_key,payload_length,SUM(occurrences),COUNT(DISTINCT session_id),MIN(first_ms),MAX(last_ms) FROM ble_frame_statistics GROUP BY direction,frame_key,payload_length ORDER BY SUM(occurrences) DESC LIMIT 200", null)) {
+            while (c.moveToNext()) out.add(String.format(Locale.ROOT, "%s  %s  •  %d bytes\n%,d occurrences across %d session(s)", c.getString(0),c.getString(1),c.getInt(2),c.getLong(3),c.getLong(4)));
+        } return out;
+    }
+
+    public synchronized void addFuel(double litres, double cost, Double odometer, String notes) {
+        ContentValues v = new ContentValues(); v.put("timestamp_ms", System.currentTimeMillis()); v.put("litres", litres); v.put("cost", cost);
+        if (odometer == null) v.putNull("odometer_km"); else v.put("odometer_km", odometer); v.put("notes", notes);
+        getWritableDatabase().insertOrThrow("fuel_records", null, v);
+    }
+
+    public synchronized long startOdometerCheck(double startKm) {
+        ContentValues v = new ContentValues(); v.put("start_ms", System.currentTimeMillis()); v.put("start_km", startKm); v.put("source", "trip_a");
+        return getWritableDatabase().insertOrThrow("odometer_checks", null, v);
+    }
+
+    public synchronized boolean isOdometerCheckOpen(long id) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT 1 FROM odometer_checks WHERE id=? AND end_ms IS NULL", new String[]{Long.toString(id)})) { return c.moveToFirst(); }
+    }
+
+    public synchronized boolean finishOdometerCheck(long id, double endKm) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT start_km FROM odometer_checks WHERE id=? AND end_ms IS NULL", new String[]{Long.toString(id)})) {
+            if (!c.moveToFirst()) return false; double start = c.getDouble(0); if (endKm < start) return false;
+            ContentValues v = new ContentValues(); v.put("end_ms", System.currentTimeMillis()); v.put("end_km", endKm); v.put("distance_km", endKm - start);
+            return getWritableDatabase().update("odometer_checks", v, "id=?", new String[]{Long.toString(id)}) == 1;
+        }
+    }
+
+    public synchronized List<String> rideSummaries() {
+        ArrayList<String> out = new ArrayList<>();
+        String sql = "SELECT start_ms,distance_m,duration_ms,moving_duration_ms,max_speed_mps,status,gps_coverage_percentage,COALESCE(termination_reason,'legacy'),data_quality_status FROM rides ORDER BY start_ms DESC";
+        try (Cursor c = getReadableDatabase().rawQuery(sql, null)) {
+            while (c.moveToNext()) {
+                String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(c.getLong(0)));
+                if ("legacy".equals(c.getString(8))) {
+                    out.add(String.format(Locale.ROOT, "%s\n%.2f km  •  session %d min  •  max %.1f km/h\nLegacy ride: moving time and GPS coverage were not measured",
+                            when, c.getDouble(1) / 1000.0, c.getLong(2) / 60000, c.getDouble(4) * 3.6));
+                } else {
+                    String coverage = c.isNull(6) ? "GPS coverage unavailable" : String.format(Locale.ROOT, "GPS %.0f%%", c.getDouble(6));
+                    out.add(String.format(Locale.ROOT, "%s\n%.2f km  •  moving %d min / session %d min  •  max %.1f km/h\n%s  •  %s  •  %s",
+                            when, c.getDouble(1) / 1000.0, c.getLong(3) / 60000, c.getLong(2) / 60000,
+                            c.getDouble(4) * 3.6, coverage, c.getString(5), c.getString(7)));
+                }
+            }
+        }
+        return out;
+    }
+
+    public synchronized List<String> odometerSummaries() {
+        ArrayList<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT o.start_ms,o.start_km,o.end_km,o.distance_km,COALESCE((SELECT SUM(r.distance_m)/1000.0 FROM rides r WHERE r.start_ms>=o.start_ms AND r.start_ms<=o.end_ms),0) FROM odometer_checks o WHERE o.end_ms IS NOT NULL ORDER BY o.id DESC", null)) {
+            while (c.moveToNext()) {
+                String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(c.getLong(0)));
+                double dashboard = c.getDouble(3), gps = c.getDouble(4), coverage = dashboard <= 0 ? 0 : 100.0 * gps / dashboard;
+                out.add(String.format(Locale.ROOT, "%s\nTrip A %.1f → %.1f km  •  dashboard %.1f km\nRecorded GPS %.2f km  •  coverage %.0f%%", when, c.getDouble(1), c.getDouble(2), dashboard, gps, coverage));
+            }
+        }
+        return out;
+    }
+
+    public synchronized List<String> fuelSummaries() {
+        ArrayList<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT timestamp_ms,litres,cost,odometer_km,notes FROM fuel_records ORDER BY timestamp_ms DESC", null)) {
+            while (c.moveToNext()) {
+                String when = DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(c.getLong(0)));
+                String odo = c.isNull(3) ? "odometer not entered" : String.format(Locale.ROOT, "%.1f km", c.getDouble(3));
+                out.add(String.format(Locale.ROOT, "%s\n%.2f L  •  ₹%.2f  •  %s%s", when, c.getDouble(1), c.getDouble(2), odo,
+                        c.getString(4) == null || c.getString(4).isEmpty() ? "" : "\n" + c.getString(4)));
+            }
+        }
+        return out;
+    }
+}

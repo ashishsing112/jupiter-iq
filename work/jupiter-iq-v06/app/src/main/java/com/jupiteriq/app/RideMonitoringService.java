@@ -1,0 +1,388 @@
+package com.jupiteriq.app;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.location.*;
+import android.os.*;
+import java.util.Locale;
+
+public final class RideMonitoringService extends Service implements LocationListener, RideDetector.Listener, BleManager.Listener {
+    public static final String ACTION_START = "com.jupiteriq.app.START", ACTION_STOP = "com.jupiteriq.app.STOP", ACTION_STATE = "com.jupiteriq.app.STATE";
+    private static final String CHANNEL = "ride-monitoring";
+    private static final int NOTIFICATION_ID = 60;
+    private static final long WATCHDOG_MS = 10_000L, RECOVERY_COOLDOWN_MS = 30_000L, BLE_STATIONARY_STOP_MS = 60_000L;
+    private static final long GOOD_FIX_INTERVAL_MS = 15_000L, MAX_DISTANCE_GAP_MS = 120_000L;
+
+    private RideDatabase db;
+    private BleCaptureRecorder capture;
+    private RideDetector detector;
+    private BleManager ble;
+    private LocationManager locations;
+    private PowerManager.WakeLock wakeLock;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private Long rideId;
+    private long rideStart, serviceStartElapsed, lastGpsElapsed, lastAuthoritativeElapsed, lastValidLocationWall;
+    private long lastNetworkElapsed, lastPoorFixLog, lastRecoveryElapsed, lastMovingElapsed, bothUnavailableSince;
+    private long lastStatsFixWall, movingDurationMs, stationaryDurationMs, gpsUnavailableDurationMs;
+    private double distanceM, rejectedDistanceM;
+    private float maxSpeed, currentSpeed, lastStatsSpeed;
+    private int gpsFixes, networkFixes, blePackets, rejectedPoints;
+    private Location previous;
+    private String bleState = "BLE: starting", gpsState = "GPS: acquiring";
+    private boolean shuttingDown, bleConnected, bleSeenDuringRide, bleStopScheduled;
+
+    private final Runnable watchdog = new Runnable() {
+        @Override public void run() {
+            if (db == null || shuttingDown) return;
+            runGpsWatchdog();
+            handler.postDelayed(this, WATCHDOG_MS);
+        }
+    };
+
+    private final Runnable heartbeat = new Runnable() {
+        @Override public void run() {
+            if (db == null || shuttingDown) return;
+            long now = SystemClock.elapsedRealtime();
+            PowerManager p = getSystemService(PowerManager.class);
+            long gpsAge = lastGpsElapsed == 0 ? now - serviceStartElapsed : now - lastGpsElapsed;
+            long locationAge = lastAuthoritativeElapsed == 0 ? now - serviceStartElapsed : now - lastAuthoritativeElapsed;
+            boolean exempt = p != null && p.isIgnoringBatteryOptimizations(getPackageName());
+            db.addDiagnostic(rideId, "HEALTH", String.format(Locale.ROOT,
+                    "battery=%d gps_fixes=%d network_fixes=%d gps_age_ms=%d location_age_ms=%d gps_state=%s power_save=%s battery_exempt=%s ble_packets=%d ble_connected=%s ride_state=%s rejected_points=%d rejected_distance_m=%.1f",
+                    batteryPercent(), gpsFixes, networkFixes, gpsAge, locationAge, gpsState,
+                    p != null && p.isPowerSaveMode(), exempt, blePackets, bleConnected, detector.getState(), rejectedPoints, rejectedDistanceM));
+            handler.postDelayed(this, 60_000L);
+        }
+    };
+
+    private final Runnable bleStationaryStop = () -> {
+        bleStopScheduled = false;
+        if (rideId == null || shuttingDown || bleConnected || !bleSeenDuringRide) return;
+        long nowElapsed = SystemClock.elapsedRealtime();
+        long locationAge = lastAuthoritativeElapsed == 0 ? Long.MAX_VALUE : nowElapsed - lastAuthoritativeElapsed;
+        long stationaryFor = nowElapsed - lastMovingElapsed;
+        if (locationAge <= RideEndPolicy.GPS_STALE_MS && currentSpeed <= RideDetector.STATIONARY_SPEED_MPS && stationaryFor >= BLE_STATIONARY_STOP_MS) {
+            db.addDiagnostic(rideId, "RIDE_END_CANDIDATE", "ble_disconnected stationary_ms=" + stationaryFor + " location_age_ms=" + locationAge);
+            detector.stop(System.currentTimeMillis(), "ble_disconnected_stationary");
+        } else if (locationAge <= RideEndPolicy.GPS_STALE_MS && currentSpeed <= RideDetector.STATIONARY_SPEED_MPS) {
+            scheduleBleStationaryStop(Math.max(1_000L, BLE_STATIONARY_STOP_MS - stationaryFor));
+        }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        serviceStartElapsed = SystemClock.elapsedRealtime();
+        db = new RideDatabase(this);
+        capture = new BleCaptureRecorder(db);
+        db.closeOrphanedRides(System.currentTimeMillis());
+        detector = new RideDetector(this);
+        ble = new BleManager(this, this);
+        locations = getSystemService(LocationManager.class);
+        acquireWakeLock();
+        createChannel();
+        startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.7.0-telemetry-foundation device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        startSensors();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? "restart-null" : String.valueOf(intent.getAction());
+        db.addDiagnostic(rideId, "SERVICE_COMMAND", "action=" + action + " flags=" + flags + " start_id=" + startId);
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) { shutdown(); return START_NOT_STICKY; }
+        return START_STICKY;
+    }
+
+    private void startSensors() {
+        getSharedPreferences("jupiter", MODE_PRIVATE).edit().putBoolean("monitoring", true).apply();
+        registerLocationUpdates("monitoring_start");
+        ble.start();
+        handler.post(watchdog);
+        handler.postDelayed(heartbeat, 60_000L);
+        db.addDiagnostic(null, "MONITORING_START", "fine_location=" + hasLocationPermission() + " gps_enabled=" + isGpsEnabled() + " battery=" + batteryPercent());
+        publish("Waiting for movement");
+    }
+
+    private boolean hasLocationPermission() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
+    private boolean isGpsEnabled() { try { return locations != null && locations.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception e) { return false; } }
+
+    private void registerLocationUpdates(String reason) {
+        if (!hasLocationPermission() || locations == null) { setGpsState("GPS: permission required"); return; }
+        try { locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 2f, this); } catch (IllegalArgumentException | SecurityException e) { db.addDiagnostic(rideId, "GPS_REGISTER_FAILED", "provider=gps reason=" + reason + " error=" + e.getClass().getSimpleName()); }
+        try { locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5_000L, 5f, this); } catch (IllegalArgumentException | SecurityException e) { db.addDiagnostic(rideId, "GPS_REGISTER_FAILED", "provider=network reason=" + reason + " error=" + e.getClass().getSimpleName()); }
+    }
+
+    private void recoverLocationUpdates(String reason) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastRecoveryElapsed < RECOVERY_COOLDOWN_MS) return;
+        lastRecoveryElapsed = now;
+        try { if (locations != null) locations.removeUpdates(this); } catch (SecurityException ignored) {}
+        registerLocationUpdates("watchdog_" + reason);
+        db.addDiagnostic(rideId, "GPS_RECOVERY", "reason=" + reason + " attempt_elapsed_ms=" + now);
+    }
+
+    private void runGpsWatchdog() {
+        long elapsed = SystemClock.elapsedRealtime(), wall = System.currentTimeMillis();
+        long gpsAge = lastGpsElapsed == 0 ? elapsed - serviceStartElapsed : elapsed - lastGpsElapsed;
+        long locationAge = lastAuthoritativeElapsed == 0 ? elapsed - serviceStartElapsed : elapsed - lastAuthoritativeElapsed;
+        if (!hasLocationPermission()) setGpsState("GPS: permission required");
+        else if (!isGpsEnabled()) setGpsState("GPS: location services off");
+        else if (lastGpsElapsed == 0) setGpsState(gpsAge > 30_000L ? "GPS: no fix" : "GPS: acquiring");
+        else if (gpsAge <= 10_000L) setGpsState("GPS: healthy");
+        else if (gpsAge <= 30_000L) setGpsState("GPS: degraded");
+        else if (gpsAge <= 120_000L) setGpsState("GPS: stale • recovering");
+        else setGpsState("GPS: unavailable • recovering");
+
+        if (hasLocationPermission() && isGpsEnabled() && gpsAge >= 30_000L) recoverLocationUpdates("stale_" + gpsAge);
+        if (rideId == null) return;
+
+        boolean locationStale = locationAge >= RideEndPolicy.GPS_STALE_MS;
+        detector.tick(wall, elapsed, locationStale);
+        if (locationStale && !bleConnected) {
+            detector.markPossibleEnd();
+            if (bothUnavailableSince == 0) {
+                bothUnavailableSince = elapsed;
+                db.addDiagnostic(rideId, "SIGNALS_UNAVAILABLE", "location_age_ms=" + locationAge + " ble_connected=false");
+            }
+        } else {
+            bothUnavailableSince = 0;
+        }
+        long bothUnavailable = bothUnavailableSince == 0 ? 0 : elapsed - bothUnavailableSince;
+        String reason = RideEndPolicy.signalLossReason(locationAge, bleConnected, bothUnavailable);
+        if (reason != null && detector.isRiding()) {
+            db.addDiagnostic(rideId, "RIDE_END_CANDIDATE", "reason=" + reason + " location_age_ms=" + locationAge + " both_unavailable_ms=" + bothUnavailable);
+            detector.stop(wall, reason);
+        }
+    }
+
+    @Override public void onLocationChanged(Location location) {
+        long elapsed = SystemClock.elapsedRealtime();
+        boolean fromGps = LocationManager.GPS_PROVIDER.equals(location.getProvider());
+        if (!fromGps) { lastNetworkElapsed = elapsed; networkFixes++; }
+
+        if (!location.hasAccuracy() || location.getAccuracy() > 50f) {
+            rejectLocation("poor_accuracy provider=" + location.getProvider() + " accuracy_m=" + (location.hasAccuracy() ? location.getAccuracy() : -1), 0);
+            return;
+        }
+
+        boolean networkFallback = !fromGps && (lastGpsElapsed == 0 || elapsed - lastGpsElapsed > 30_000L)
+                && location.hasSpeed() && location.getAccuracy() <= 30f;
+        if (!fromGps && !networkFallback) return;
+
+        if (fromGps) {
+            if (lastGpsElapsed > 0 && elapsed - lastGpsElapsed > 10_000L) db.addDiagnostic(rideId, "GPS_GAP", "gap_ms=" + (elapsed - lastGpsElapsed));
+            lastGpsElapsed = elapsed; gpsFixes++;
+        }
+
+        long now = location.getTime() > 0 ? location.getTime() : System.currentTimeMillis();
+        long sampleAge = System.currentTimeMillis() - now;
+        if (!LocationSamplePolicy.isFresh(System.currentTimeMillis(), now)) {
+            rejectLocation("stale_timestamp provider=" + location.getProvider() + " age_ms=" + sampleAge, 0);
+            return;
+        }
+        float speed = location.hasSpeed() ? Math.max(0, location.getSpeed()) : 0;
+        lastAuthoritativeElapsed = elapsed;
+        lastValidLocationWall = now;
+        currentSpeed = speed;
+        if (fromGps) setGpsState("GPS: healthy"); else setGpsState("GPS: stale • network fallback");
+
+        if (speed > RideDetector.STATIONARY_SPEED_MPS) {
+            lastMovingElapsed = elapsed;
+            cancelBleStop();
+            if (rideId != null && bleSeenDuringRide && !bleConnected) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
+        }
+        detector.sample(now, elapsed, speed);
+        if (networkFallback) db.addDiagnostic(rideId, "LOCATION_FALLBACK", "network speed used accuracy_m=" + location.getAccuracy());
+
+        if (rideId != null) recordRideLocation(location, now, speed);
+        publish(rideId == null ? "Waiting for movement" : "Recording ride");
+    }
+
+    private void recordRideLocation(Location location, long now, float speed) {
+        accumulateDurations(now);
+        if (previous != null) {
+            long dt = now - previous.getTime();
+            float step = previous.distanceTo(location);
+            if (dt <= 0) {
+                rejectLocation("out_of_order dt_ms=" + dt, step);
+            } else if (dt > MAX_DISTANCE_GAP_MS) {
+                rejectLocation("distance_gap dt_ms=" + dt + " step_m=" + step, step);
+            } else {
+                double maxPlausible = Math.max(100.0, dt / 1000.0 * 55.0 + location.getAccuracy() + previous.getAccuracy());
+                boolean stationaryDrift = speed <= RideDetector.STATIONARY_SPEED_MPS && previous.hasSpeed()
+                        && previous.getSpeed() <= RideDetector.STATIONARY_SPEED_MPS
+                        && step <= Math.max(location.getAccuracy(), previous.getAccuracy()) * 1.2;
+                if (step > maxPlausible) rejectLocation("implausible_jump dt_ms=" + dt + " step_m=" + step, step);
+                else if (stationaryDrift) rejectedDistanceM += step;
+                else distanceM += step;
+            }
+        }
+        maxSpeed = Math.max(maxSpeed, speed);
+        db.addLocation(rideId, now, location.getLatitude(), location.getLongitude(), location.getAccuracy(), speed, location.hasAltitude() ? location.getAltitude() : 0);
+        db.updateRide(rideId, rideStart, now, distanceM, maxSpeed, movingDurationMs, stationaryDurationMs,
+                gpsUnavailableDurationMs, lastValidLocationWall, rejectedPoints, rejectedDistanceM);
+        previous = new Location(location);
+    }
+
+    private void accumulateDurations(long now) {
+        if (lastStatsFixWall > 0) {
+            long dt = now - lastStatsFixWall;
+            if (dt > 0 && dt <= GOOD_FIX_INTERVAL_MS) {
+                if (lastStatsSpeed > RideDetector.STATIONARY_SPEED_MPS) movingDurationMs += dt; else stationaryDurationMs += dt;
+            } else if (dt > GOOD_FIX_INTERVAL_MS) gpsUnavailableDurationMs += dt;
+        }
+        lastStatsFixWall = now; lastStatsSpeed = currentSpeed;
+    }
+
+    private void rejectLocation(String detail, double rejectedM) {
+        rejectedPoints++; rejectedDistanceM += Math.max(0, rejectedM);
+        long elapsed = SystemClock.elapsedRealtime();
+        if (elapsed - lastPoorFixLog >= 60_000L) { lastPoorFixLog = elapsed; db.addDiagnostic(rideId, "LOCATION_REJECTED", detail); }
+    }
+
+    @Override public void onRideStart(long timestamp) {
+        rideStart = timestamp; distanceM = 0; rejectedDistanceM = 0; maxSpeed = 0; previous = null;
+        movingDurationMs = stationaryDurationMs = gpsUnavailableDurationMs = 0; lastStatsFixWall = 0; rejectedPoints = 0;
+        bothUnavailableSince = 0; bleSeenDuringRide = bleConnected; lastMovingElapsed = SystemClock.elapsedRealtime();
+        rideId = db.startRide(timestamp);
+        db.addDiagnostic(rideId, "RIDE_START", "reason=two_movement_samples battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " ble_packets=" + blePackets + " ble_connected=" + bleConnected);
+        publish("Recording ride");
+    }
+
+    @Override public void onRideStop(long sessionClosed, String reason) {
+        if (rideId == null) return;
+        cancelBleStop();
+        long estimatedEnd;
+        String confidence;
+        if (reason.equals("stationary_timeout") || reason.equals("ble_disconnected_stationary")) {
+            estimatedEnd = Math.max(rideStart, detector.getLastMovementWallMs());
+            confidence = reason.equals("stationary_timeout") ? "high" : "medium";
+            // The confirmation grace period proves the stop but is not part of the physical ride.
+            long confirmedStationaryAfterEnd = Math.max(0, Math.min(sessionClosed, lastStatsFixWall) - estimatedEnd);
+            stationaryDurationMs = Math.max(0, stationaryDurationMs - confirmedStationaryAfterEnd);
+        } else if (reason.equals("gps_and_ble_unavailable") || reason.equals("gps_unavailable_timeout") || reason.equals("service_destroyed")) {
+            estimatedEnd = Math.max(rideStart, lastValidLocationWall);
+            confidence = "low";
+        } else {
+            estimatedEnd = sessionClosed;
+            confidence = reason.equals("monitoring_stopped") ? "manual" : "low";
+        }
+        if (lastStatsFixWall > 0 && estimatedEnd > lastStatsFixWall) {
+            long tail = estimatedEnd - lastStatsFixWall;
+            if (tail <= GOOD_FIX_INTERVAL_MS) {
+                if (lastStatsSpeed > RideDetector.STATIONARY_SPEED_MPS) movingDurationMs += tail; else stationaryDurationMs += tail;
+            } else gpsUnavailableDurationMs += tail;
+        }
+        db.addDiagnostic(rideId, "RIDE_STOP", "reason=" + reason + " confidence=" + confidence + " estimated_end_ms=" + estimatedEnd + " session_closed_ms=" + sessionClosed + " distance_m=" + Math.round(distanceM) + " moving_ms=" + movingDurationMs + " stationary_ms=" + stationaryDurationMs + " gps_unavailable_ms=" + gpsUnavailableDurationMs);
+        db.finishRide(rideId, rideStart, estimatedEnd, sessionClosed, distanceM, maxSpeed, movingDurationMs,
+                stationaryDurationMs, gpsUnavailableDurationMs, lastValidLocationWall, rejectedPoints,
+                rejectedDistanceM, reason, confidence);
+        rideId = null; previous = null; bleSeenDuringRide = false; bothUnavailableSince = 0; currentSpeed = 0;
+        publish(reason.equals("monitoring_stopped") ? "Monitoring stopped" : "Ride saved");
+    }
+
+    @Override public void onState(String state) { bleState = state; db.addDiagnostic(rideId, "BLE_STATE", state); publish(rideId == null ? "Waiting for movement" : "Recording ride"); }
+    @Override public void onDiagnostic(String type, String detail) { db.addDiagnostic(rideId, type, detail); }
+
+    @Override public void onConnectionChanged(boolean connected, String reason) {
+        bleConnected = connected;
+        db.addDiagnostic(rideId, "BLE_LINK", "connected=" + connected + " reason=" + reason);
+        if (connected) { cancelBleStop(); if (rideId != null) bleSeenDuringRide = true; }
+        else if (rideId != null && bleSeenDuringRide && !shuttingDown) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
+    }
+
+    @Override public void onPacket(String characteristic, byte[] data) {
+        blePackets++; TelemetryDecoder.Frame frame = TelemetryDecoder.decode(data);
+        db.addTelemetry(rideId, System.currentTimeMillis(), characteristic, TelemetryDecoder.hex(data), frame, currentSpeed * 3.6f);
+        if (blePackets % 100 == 0) db.addDiagnostic(rideId, "BLE_PACKET_MILESTONE", "count=" + blePackets + " frame=" + frame.type);
+    }
+
+    @Override public void onBleSessionStart(String sessionId, long wallMs, long elapsedNanos, String address, String mode) {
+        capture.sessionStart(sessionId, wallMs, elapsedNanos, address, mode);
+    }
+
+    @Override public void onBleSessionEnd(String sessionId, long wallMs, long elapsedNanos, String reason) {
+        capture.sessionEnd(sessionId, wallMs, elapsedNanos, reason);
+    }
+
+    @Override public void onBleEvent(String sessionId, long wallMs, long elapsedNanos, String type, String detail, Integer status) {
+        capture.event(sessionId, wallMs, elapsedNanos, type, detail, status);
+    }
+
+    @Override public void onGattItem(String sessionId, String kind, String serviceUuid, String characteristicUuid,
+                                     String descriptorUuid, Integer properties, Integer permissions) {
+        capture.gatt(sessionId, kind, serviceUuid, characteristicUuid, descriptorUuid, properties, permissions);
+    }
+
+    @Override public void onRawPacket(RawBlePacket packet) {
+        // This handoff always happens before the compatibility decoder callback.
+        capture.packet(packet);
+    }
+
+    private void scheduleBleStationaryStop(long delayMs) { if (bleStopScheduled) return; bleStopScheduled = true; handler.postDelayed(bleStationaryStop, delayMs); }
+    private void cancelBleStop() { handler.removeCallbacks(bleStationaryStop); bleStopScheduled = false; }
+
+    private void setGpsState(String state) { if (!state.equals(gpsState)) { gpsState = state; db.addDiagnostic(rideId, "GPS_STATE", state); publish(rideId == null ? "Waiting for movement" : "Recording ride"); } }
+
+    private void publish(String rideState) {
+        long duration = rideId == null ? 0 : Math.max(0, System.currentTimeMillis() - rideStart);
+        Intent i = new Intent(ACTION_STATE).setPackage(getPackageName())
+                .putExtra("ride_state", rideState).putExtra("ride_phase", detector.getState().name())
+                .putExtra("ble_state", bleState).putExtra("gps_state", gpsState)
+                .putExtra("speed_kmh", currentSpeed * 3.6f).putExtra("distance_km", (float) (distanceM / 1000))
+                .putExtra("duration_ms", duration).putExtra("moving_duration_ms", movingDurationMs)
+                .putExtra("max_speed_kmh", maxSpeed * 3.6f);
+        sendBroadcast(i);
+        getSystemService(NotificationManager.class).notify(NOTIFICATION_ID,
+                notification(rideState + (rideId == null ? "" : String.format(Locale.ROOT, " • %.2f km • %s", distanceM / 1000, gpsState))));
+    }
+
+    private Notification notification(String text) {
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent content = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent stop = new Intent(this, RideMonitoringService.class).setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setContentTitle("Jupiter IQ monitoring").setContentText(text).setContentIntent(content)
+                .setOngoing(true).addAction(new Notification.Action.Builder(null, "Stop", stopPi).build()).build();
+    }
+
+    private void createChannel() {
+        NotificationChannel c = new NotificationChannel(CHANNEL, "Ride monitoring", NotificationManager.IMPORTANCE_LOW);
+        c.setDescription("Keeps GPS ride recording active"); getSystemService(NotificationManager.class).createNotificationChannel(c);
+    }
+
+    @SuppressLint("WakelockTimeout") private void acquireWakeLock() {
+        PowerManager p = getSystemService(PowerManager.class);
+        if (p == null) return;
+        wakeLock = p.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JupiterIQ:RideMonitoring");
+        wakeLock.setReferenceCounted(false); wakeLock.acquire();
+    }
+
+    private void releaseWakeLock() { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); }
+    private int batteryPercent() { BatteryManager b = getSystemService(BatteryManager.class); return b == null ? -1 : b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY); }
+
+    private void shutdown() {
+        shuttingDown = true; db.addDiagnostic(rideId, "MONITORING_STOP", "requested battery=" + batteryPercent());
+        detector.stop(System.currentTimeMillis(), "monitoring_stopped"); ble.stop(); stopLocationUpdates();
+        getSharedPreferences("jupiter", MODE_PRIVATE).edit().putBoolean("monitoring", false).apply();
+        stopForeground(STOP_FOREGROUND_REMOVE); stopSelf();
+    }
+
+    private void stopLocationUpdates() { try { if (locations != null) locations.removeUpdates(this); } catch (SecurityException ignored) {} }
+
+    @Override public void onProviderDisabled(String provider) { db.addDiagnostic(rideId, "LOCATION_PROVIDER", provider + " disabled"); }
+    @Override public void onProviderEnabled(String provider) { db.addDiagnostic(rideId, "LOCATION_PROVIDER", provider + " enabled"); }
+
+    @Override public void onDestroy() {
+        shuttingDown = true; handler.removeCallbacksAndMessages(null);
+        db.addDiagnostic(rideId, "SERVICE_DESTROY", "battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " network_fixes=" + networkFixes + " ble_packets=" + blePackets);
+        detector.stop(System.currentTimeMillis(), "service_destroyed"); ble.stop(); stopLocationUpdates(); releaseWakeLock();
+        if (capture != null) capture.flushAndStop(); db.close(); super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}

@@ -1,0 +1,23 @@
+# Track source, docs and scripts only. APKs, archives, phone databases
+# (they contain GPS ride traces) and photos stay on disk but out of git.
+/*
+!/.gitignore
+!/work/
+/work/*
+!/work/jupiter-iq-v06/
+!/work/v05-source/
+!/work/README.md
+!/work/build-install.sh
+!/outputs/
+/outputs/*
+!/outputs/*.md
+!/outputs/*.sh
+!/outputs/*SHA256SUMS*.txt
+
+# Build output and local machine files
+.gradle/
+build/
+local.properties
+*.db
+# Pre-git version snapshots; git history replaces them
+*.bak

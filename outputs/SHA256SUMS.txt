@@ -1,0 +1,2 @@
+f5fe31ee4a0511e3026dc9edc006179b1ba209ca5a953b967f1775ad0d19feed  outputs/jupiter-iq-v06-mvp-alpha-debug.apk
+6722bc1ddcdc4f707798d6235ae5a72e81fd188292f2615e55abed560c387d4f  outputs/jupiter-iq-v06-mvp-alpha-source.tar.gz

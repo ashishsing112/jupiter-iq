@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APK="$SCRIPT_DIR/jupiter-iq-v07-telemetry-foundation-debug.apk"
+if command -v adb >/dev/null 2>&1; then ADB="$(command -v adb)"; else ADB="/home/cdot/Android/Sdk/platform-tools/adb"; fi
+if [[ ! -x "$ADB" ]]; then echo "Android Platform Tools were not found." >&2; exit 1; fi
+if [[ ! -f "$APK" ]]; then echo "APK not found beside this script: $APK" >&2; exit 1; fi
+
+mapfile -t DEVICES < <("$ADB" devices | awk 'NR>1 && $2=="device" {print $1}')
+if [[ ${#DEVICES[@]} -ne 1 ]]; then echo "Connect and unlock exactly one USB-debugging phone, then run this again." >&2; "$ADB" devices; exit 1; fi
+SERIAL="${DEVICES[0]}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="$SCRIPT_DIR/jupiter-iq-pre-v070-$STAMP.db"
+
+if "$ADB" -s "$SERIAL" shell pm path com.jupiteriq.app >/dev/null 2>&1; then
+  "$ADB" -s "$SERIAL" exec-out run-as com.jupiteriq.app cat databases/jupiter_iq.db > "$BACKUP" || { rm -f "$BACKUP"; echo "Existing database backup was unavailable; installation stopped." >&2; exit 1; }
+  echo "Existing Jupiter IQ data backed up to $BACKUP"
+fi
+
+"$ADB" -s "$SERIAL" install -r "$APK"
+"$ADB" -s "$SERIAL" shell am start -n com.jupiteriq.app/.MainActivity
+echo "Jupiter IQ v0.7.0 installed in place. Existing application data was preserved."

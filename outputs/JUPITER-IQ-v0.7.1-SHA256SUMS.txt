@@ -1,0 +1,3 @@
+d9c6894726d9ee3c77f1a6884f8af6bd3e4f1af521938586ffb83ade025b133a  jupiter-iq-v07.1-status-heartbeat-debug.apk
+ef3746ec2e549aa4963dbccfd0d92916407ac5109524660226dce3388d7d3d54  jupiter-iq-v07.1-status-heartbeat-source.tar.gz
+9ae3efdbd1c991c5c87992f4bfc005405bdd4d2a3e9ea9c9f11ac19d170a9d75  install-jupiter-iq-v071.sh

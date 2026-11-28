@@ -33,10 +33,10 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,28,28,28);
         root.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets x=insets.getInsets(WindowInsets.Type.systemBars()); v.setPadding(28+x.left,28+x.top,28+x.right,28+x.bottom); return insets; });
-        root.addView(text("JUPITER IQ  /  0.7 TELEMETRY ALPHA",23));
+        root.addView(text("JUPITER IQ  /  0.7.1 TELEMETRY ALPHA",23));
         serviceState=text("Monitoring is off",18); root.addView(serviceState);
         gpsState=text("GPS: monitoring off",15); root.addView(gpsState);
-        bleState=text("BLE: idle (passive mode)",15); root.addView(bleState);
+        bleState=text("BLE: idle",15); root.addView(bleState);
         reliabilityWarning=text("",13); reliabilityWarning.setPadding(0,10,0,0); root.addView(reliabilityWarning);
         addLabel(root,"CURRENT SPEED"); speed=metric(root,"0.0 km/h");
         LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         root.addView(button("Bluetooth intelligence",()->startActivity(new Intent(this,BluetoothIntelligenceActivity.class))));
         root.addView(button("Battery and background settings",this::openBatterySettings));
         root.addView(button("Export all data (JSON)",this::beginExport));
-        TextView note=text("GPS supplies verified ride speed and route data. Every app-visible BLE payload is preserved before decoding. Native odometer decoding remains provisional; no proprietary scooter commands are sent.",13); note.setPadding(0,18,0,0); root.addView(note);
+        TextView note=text("GPS supplies verified ride speed and route data. Every app-visible BLE payload is preserved before decoding. Native odometer decoding remains provisional. The optional TVS phone-status heartbeat stays off unless you turn it on under Bluetooth intelligence.",13); note.setPadding(0,18,0,0); root.addView(note);
         setContentView(root);
     }
 

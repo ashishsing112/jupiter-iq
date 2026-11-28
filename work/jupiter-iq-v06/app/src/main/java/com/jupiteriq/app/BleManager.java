@@ -9,7 +9,10 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import java.util.*;
 
-/** Passive observation only. The sole remote write is the standard notification/indication CCCD. */
+/**
+ * Observation by default: the only remote write is the standard notification/indication CCCD.
+ * When the user opts in, it also sends TVS Connect's {@code 5B 4A} phone-status packet (see {@link StatusPacket}).
+ */
 @SuppressLint("MissingPermission")
 public final class BleManager {
     public interface Listener {
@@ -27,8 +30,13 @@ public final class BleManager {
 
     private static final UUID SERVICE = UUID.fromString("5456534D-5647-5341-5342-454E544F5251");
     private static final UUID RX = UUID.fromString("00005354-0000-1000-8000-00805f9b34fb");
+    private static final UUID TX = UUID.fromString("00005352-0000-1000-8000-00805f9b34fb");
     private static final UUID CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private static final String DEFAULT_ADDRESS = "9A:3E:C9:64:E0:58";
+    public static final String PREF_STATUS_HEARTBEAT = "status_heartbeat_enabled", PREF_OVERSPEED_KMH = "overspeed_limit_kmh";
+    // v0.5 cadence: passive baseline, then one write per second paced by the write callback.
+    private static final long HEARTBEAT_BASELINE_MS = 10_000L, HEARTBEAT_INTERVAL_MS = 1_000L,
+            HEARTBEAT_RETRY_MS = 2_000L, HEARTBEAT_CALLBACK_TIMEOUT_MS = 5_000L;
 
     private final Context context;
     private final Listener listener;
@@ -42,6 +50,8 @@ public final class BleManager {
     private String sessionId;
     private long packetSequence;
     private long operationSequence;
+    private Runnable statusTask;
+    private long statusWrites;
 
     public BleManager(Context context, Listener listener) {
         this.context = context.getApplicationContext(); this.listener = listener;
@@ -52,7 +62,7 @@ public final class BleManager {
     public void start() { running = true; reconnectAttempt = 0; scan(); }
 
     public void stop() {
-        running = false; handler.removeCallbacksAndMessages(null); stopScan(); connected = false;
+        running = false; handler.removeCallbacksAndMessages(null); statusTask = null; stopScan(); connected = false;
         endSession("monitoring_stopped");
         BluetoothGatt old = gatt; gatt = null;
         if (old != null) { if (permitted()) old.disconnect(); old.close(); }
@@ -64,7 +74,9 @@ public final class BleManager {
                 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
     }
 
-    private String target() { return context.getSharedPreferences("jupiter", Context.MODE_PRIVATE).getString("scooter_address", DEFAULT_ADDRESS); }
+    private SharedPreferences prefs() { return context.getSharedPreferences("jupiter", Context.MODE_PRIVATE); }
+    private String target() { return prefs().getString("scooter_address", DEFAULT_ADDRESS); }
+    private boolean heartbeatEnabled() { return prefs().getBoolean(PREF_STATUS_HEARTBEAT, false); }
 
     private void scan() {
         if (!running || !permitted()) { listener.onState("BLE: permission unavailable"); return; }
@@ -90,8 +102,9 @@ public final class BleManager {
     private void connect(BluetoothDevice device) {
         if (!running || !permitted()) return;
         listener.onState("BLE: connecting"); subscribed = false; connected = false;
-        sessionId = UUID.randomUUID().toString(); packetSequence = 0; operationSequence = 0;
-        listener.onBleSessionStart(sessionId, System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(), device.getAddress(), "standard_monitoring");
+        sessionId = UUID.randomUUID().toString(); packetSequence = 0; operationSequence = 0; statusWrites = 0;
+        listener.onBleSessionStart(sessionId, System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(), device.getAddress(),
+                heartbeatEnabled() ? "status_heartbeat" : "standard_monitoring");
         event("CONNECT_ATTEMPT", "address=" + device.getAddress() + " bond_state=" + device.getBondState(), null);
         listener.onDiagnostic("BLE_CONNECT_ATTEMPT", "address=" + device.getAddress() + " bond_state=" + device.getBondState());
         gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE);
@@ -137,7 +150,7 @@ public final class BleManager {
         subscribed = true;
         if (!current.setCharacteristicNotification(rx, true)) { listener.onState("BLE: local notification setup failed"); closeAndRetry("local_notification_failed"); return; }
         BluetoothGattDescriptor ccc = rx.getDescriptor(CCC);
-        if (ccc == null) { reconnectAttempt = 0; listener.onState("BLE: listening (no CCCD found)"); return; }
+        if (ccc == null) { reconnectAttempt = 0; listener.onState("BLE: listening (no CCCD found)"); scheduleHeartbeat(current); return; }
         byte[] value = canNotify ? BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE : BluetoothGattDescriptor.ENABLE_INDICATION_VALUE;
         String operationId = "cccd-" + (++operationSequence);
         int result = Build.VERSION.SDK_INT >= 33 ? current.writeDescriptor(ccc, value) : legacyWriteDescriptor(current, ccc, value);
@@ -146,15 +159,59 @@ public final class BleManager {
         listener.onDiagnostic("BLE_CCCD_WRITE", "enqueue_status=" + result + " mode=" + (canNotify ? "notify" : "indicate") + " descriptor_permissions=0x" + Integer.toHexString(ccc.getPermissions()));
         if (result != BluetoothStatusCodes.SUCCESS) { reconnectAttempt = 0; listener.onState("BLE: local listener active; CCCD enqueue=" + result); }
         else listener.onState("BLE: subscribing to passive telemetry");
+        // v0.5 received telemetry only after status writes, whatever the CCCD outcome.
+        scheduleHeartbeat(current);
     }
 
     @SuppressWarnings("deprecation") private int legacyWriteDescriptor(BluetoothGatt current, BluetoothGattDescriptor descriptor, byte[] value) {
         descriptor.setValue(value); return current.writeDescriptor(descriptor) ? BluetoothStatusCodes.SUCCESS : BluetoothStatusCodes.ERROR_UNKNOWN;
     }
 
+    private void scheduleHeartbeat(BluetoothGatt current) {
+        if (current != gatt || statusTask != null || !heartbeatEnabled()) return;
+        event("STATUS_HEARTBEAT_BASELINE", "passive_ms=" + HEARTBEAT_BASELINE_MS, null);
+        postStatus(current, HEARTBEAT_BASELINE_MS, null);
+    }
+
+    private void postStatus(BluetoothGatt current, long delayMs, String timeoutEvent) {
+        cancelHeartbeat();
+        statusTask = () -> { statusTask = null; if (timeoutEvent != null) event(timeoutEvent, "writes=" + statusWrites, null); sendStatus(current); };
+        handler.postDelayed(statusTask, delayMs);
+    }
+
+    private void cancelHeartbeat() { if (statusTask != null) { handler.removeCallbacks(statusTask); statusTask = null; } }
+
+    private void sendStatus(BluetoothGatt current) {
+        if (current != gatt || !running) return;
+        if (!heartbeatEnabled()) { event("STATUS_HEARTBEAT_STOPPED", "disabled_in_settings writes=" + statusWrites, null); listener.onState("BLE: status heartbeat off"); return; }
+        BluetoothGattService service = current.getService(SERVICE);
+        BluetoothGattCharacteristic tx = service == null ? null : service.getCharacteristic(TX);
+        if (tx == null || (tx.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) == 0) {
+            String detail = tx == null ? "tx_missing" : "tx_properties=0x" + Integer.toHexString(tx.getProperties());
+            event("STATUS_HEARTBEAT_UNAVAILABLE", detail, null); listener.onDiagnostic("BLE_STATUS_HEARTBEAT", "unavailable " + detail); return;
+        }
+        int overspeed = StatusPacket.clampOverspeed(prefs().getInt(PREF_OVERSPEED_KMH, StatusPacket.DEFAULT_OVERSPEED_KMH));
+        byte[] value = StatusPacket.build(Calendar.getInstance(), overspeed);
+        int result = Build.VERSION.SDK_INT >= 33 ? current.writeCharacteristic(tx, value, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) : legacyWriteCharacteristic(current, tx, value);
+        listener.onRawPacket(new RawBlePacket(sessionId, ++packetSequence, System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(),
+                "TX", "characteristic_write_no_response", SERVICE.toString(), TX.toString(), null, value, result, "status-" + (++operationSequence)));
+        if (result != BluetoothStatusCodes.SUCCESS) { event("STATUS_WRITE_ENQUEUE_FAILED", "writes=" + statusWrites, result); postStatus(current, HEARTBEAT_RETRY_MS, null); return; }
+        if (++statusWrites == 1) {
+            listener.onDiagnostic("BLE_STATUS_HEARTBEAT", "first_write overspeed_kmh=" + overspeed + " hex=" + RawBlePacket.hex(value));
+            listener.onState("BLE: status heartbeat active");
+        }
+        // The write callback schedules the next packet; this only fires if that callback never arrives.
+        postStatus(current, HEARTBEAT_CALLBACK_TIMEOUT_MS, "STATUS_WRITE_CALLBACK_TIMEOUT");
+    }
+
+    @SuppressWarnings("deprecation") private int legacyWriteCharacteristic(BluetoothGatt current, BluetoothGattCharacteristic characteristic, byte[] value) {
+        characteristic.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE); characteristic.setValue(value);
+        return current.writeCharacteristic(characteristic) ? BluetoothStatusCodes.SUCCESS : BluetoothStatusCodes.ERROR_UNKNOWN;
+    }
+
     private void closeAndRetry(String reason) {
         if (connectionTimeout != null) handler.removeCallbacks(connectionTimeout);
-        subscribed = false;
+        cancelHeartbeat(); subscribed = false;
         if (connected) { connected = false; listener.onConnectionChanged(false, reason); }
         BluetoothGatt old = gatt; gatt = null;
         if (old != null) { if (permitted()) old.disconnect(); old.close(); }
@@ -207,7 +264,15 @@ public final class BleManager {
                 event("DESCRIPTOR_WRITE_RESULT", "descriptor=" + descriptor.getUuid(), status);
                 reconnectAttempt = 0;
                 listener.onDiagnostic("BLE_CCCD_RESULT", "descriptor=" + descriptor.getUuid() + " status=" + status + " bond_state=" + current.getDevice().getBondState());
-                listener.onState(status == BluetoothGatt.GATT_SUCCESS ? "BLE: observing telemetry (no control writes)" : "BLE: local listener active; CCCD status=" + status);
+                listener.onState(status == BluetoothGatt.GATT_SUCCESS ? "BLE: observing telemetry" : "BLE: local listener active; CCCD status=" + status);
+            });
+        }
+
+        @Override public void onCharacteristicWrite(BluetoothGatt current, BluetoothGattCharacteristic characteristic, int status) {
+            handler.post(() -> {
+                if (current != gatt || !TX.equals(characteristic.getUuid()) || statusTask == null) return;
+                if (status != BluetoothGatt.GATT_SUCCESS) { event("STATUS_WRITE_RESULT", "writes=" + statusWrites, status); postStatus(current, HEARTBEAT_RETRY_MS, null); }
+                else postStatus(current, HEARTBEAT_INTERVAL_MS, null);
             });
         }
 

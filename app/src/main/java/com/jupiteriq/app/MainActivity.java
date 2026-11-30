@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,28,28,28);
         root.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets x=insets.getInsets(WindowInsets.Type.systemBars()); v.setPadding(28+x.left,28+x.top,28+x.right,28+x.bottom); return insets; });
-        root.addView(text("JUPITER IQ  /  0.7.3 TELEMETRY ALPHA",23));
+        root.addView(text("JUPITER IQ  /  0.7.4 TELEMETRY ALPHA",23));
         serviceState=text("Monitoring is off",18); root.addView(serviceState);
         gpsState=text("GPS: monitoring off",15); root.addView(gpsState);
         bleState=text("BLE: idle",15); root.addView(bleState);

@@ -71,6 +71,13 @@ public final class RideDatabase extends SQLiteOpenHelper {
         v.put("data_quality_status", "recording"); return getWritableDatabase().insertOrThrow("rides", null, v);
     }
 
+    /** Puts a finished ride back into recording so a short stop does not split the trip. */
+    public synchronized void reopenRide(long id) {
+        ContentValues v = new ContentValues(); v.put("status", "recording"); v.put("data_quality_status", "recording");
+        v.putNull("termination_reason"); v.putNull("termination_confidence");
+        getWritableDatabase().update("rides", v, "id=?", new String[]{String.valueOf(id)});
+    }
+
     public synchronized void closeOrphanedRides(long now) {
         SQLiteDatabase db = getWritableDatabase();
         try (Cursor c = db.rawQuery("SELECT r.id,r.start_ms,COALESCE((SELECT MAX(timestamp_ms) FROM location_points p WHERE p.ride_id=r.id),r.start_ms) FROM rides r WHERE r.status='recording'", null)) {

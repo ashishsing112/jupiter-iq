@@ -38,6 +38,10 @@ public final class RideMonitoringService extends Service implements LocationList
     private Location previous;
     private String bleState = "BLE: starting", gpsState = "GPS: acquiring";
     private boolean shuttingDown, bleConnected, bleSeenDuringRide, bleStopScheduled;
+    // The last ride ended by a stop; its totals stay in the fields above until the next ride starts.
+    private Long lastEndedRideId;
+    private String lastEndReason;
+    private long lastEstimatedEnd;
 
     private final Runnable watchdog = new Runnable() {
         @Override public void run() {
@@ -89,7 +93,7 @@ public final class RideMonitoringService extends Service implements LocationList
         acquireWakeLock();
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.7.3-gps-standstill heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.7.4-ride-resume heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         startSensors();
     }
 
@@ -248,11 +252,24 @@ public final class RideMonitoringService extends Service implements LocationList
     }
 
     @Override public void onRideStart(long timestamp) {
+        if (lastEndedRideId != null && RideEndPolicy.shouldResume(lastEndReason, lastEstimatedEnd, timestamp)) { resumeRide(timestamp); return; }
+        lastEndedRideId = null;
         rideStart = timestamp; distanceM = 0; rejectedDistanceM = 0; maxSpeed = 0; previous = null;
         movingDurationMs = stationaryDurationMs = gpsUnavailableDurationMs = 0; lastStatsFixWall = 0; rejectedPoints = 0;
         bothUnavailableSince = 0; bleSeenDuringRide = bleConnected; lastMovingElapsed = SystemClock.elapsedRealtime();
         rideId = db.startRide(timestamp);
         db.addDiagnostic(rideId, "RIDE_START", "reason=two_movement_samples battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " ble_packets=" + blePackets + " ble_connected=" + bleConnected);
+        publish("Recording ride");
+    }
+
+    private void resumeRide(long timestamp) {
+        long gap = timestamp - lastEstimatedEnd;
+        rideId = lastEndedRideId; lastEndedRideId = null;
+        // The stop was observed as stationary; no route is invented across it.
+        stationaryDurationMs += gap; lastStatsFixWall = 0; previous = null;
+        bothUnavailableSince = 0; bleSeenDuringRide = bleConnected; lastMovingElapsed = SystemClock.elapsedRealtime();
+        db.reopenRide(rideId);
+        db.addDiagnostic(rideId, "RIDE_RESUME", "gap_ms=" + gap + " previous_reason=" + lastEndReason + " distance_m=" + Math.round(distanceM));
         publish("Recording ride");
     }
 
@@ -284,6 +301,7 @@ public final class RideMonitoringService extends Service implements LocationList
         db.finishRide(rideId, rideStart, estimatedEnd, sessionClosed, distanceM, maxSpeed, movingDurationMs,
                 stationaryDurationMs, gpsUnavailableDurationMs, lastValidLocationWall, rejectedPoints,
                 rejectedDistanceM, reason, confidence);
+        lastEndedRideId = rideId; lastEndReason = reason; lastEstimatedEnd = estimatedEnd;
         rideId = null; previous = null; bleSeenDuringRide = false; bothUnavailableSince = 0; currentSpeed = 0;
         publish(reason.equals("monitoring_stopped") ? "Monitoring stopped" : "Ride saved");
     }

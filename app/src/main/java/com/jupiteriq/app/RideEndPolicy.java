@@ -5,6 +5,8 @@ public final class RideEndPolicy {
     public static final long GPS_STALE_MS = 30_000L;
     public static final long BOTH_SIGNALS_UNAVAILABLE_STOP_MS = 120_000L;
     public static final long GPS_ONLY_OUTAGE_STOP_MS = 600_000L;
+    /** A ride that stopped and moves again within this window is one trip with a stop, not two rides. */
+    public static final long RESUME_WINDOW_MS = 300_000L;
 
     private RideEndPolicy() {}
 
@@ -14,5 +16,15 @@ public final class RideEndPolicy {
             return "gps_and_ble_unavailable";
         }
         return null;
+    }
+
+    /**
+     * Whether new movement continues the previous ride. Only stops proven by stationary samples
+     * qualify: a manual stop is the user's decision, and joining across signal loss would bridge an unknown gap.
+     */
+    public static boolean shouldResume(String previousEndReason, long previousEstimatedEndMs, long newStartMs) {
+        if (!"stationary_timeout".equals(previousEndReason) && !"ble_disconnected_stationary".equals(previousEndReason)) return false;
+        long gap = newStartMs - previousEstimatedEndMs;
+        return gap >= 0 && gap <= RESUME_WINDOW_MS;
     }
 }

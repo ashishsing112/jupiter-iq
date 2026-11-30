@@ -44,6 +44,21 @@ public class RideDetectorTest {
         assertEquals("gps_unavailable_timeout", RideEndPolicy.signalLossReason(600_000, true, 0));
     }
 
+    @Test public void shortStopResumesTheSameRide() {
+        // Rides 8 and 9 on 30 Nov 2026: last movement 10:00:19, moving again 10:04:29.
+        assertTrue(RideEndPolicy.shouldResume("stationary_timeout", 1796013019000L, 1796013269000L));
+        assertTrue(RideEndPolicy.shouldResume("ble_disconnected_stationary", 0L, RideEndPolicy.RESUME_WINDOW_MS));
+        assertFalse(RideEndPolicy.shouldResume("stationary_timeout", 0L, RideEndPolicy.RESUME_WINDOW_MS + 1));
+        assertFalse(RideEndPolicy.shouldResume("stationary_timeout", 10_000L, 5_000L));
+    }
+
+    @Test public void manualStopsAndSignalLossNeverResume() {
+        assertFalse(RideEndPolicy.shouldResume("monitoring_stopped", 0L, 60_000L));
+        assertFalse(RideEndPolicy.shouldResume("gps_unavailable_timeout", 0L, 60_000L));
+        assertFalse(RideEndPolicy.shouldResume("gps_and_ble_unavailable", 0L, 60_000L));
+        assertFalse(RideEndPolicy.shouldResume(null, 0L, 60_000L));
+    }
+
     @Test public void cachedAndFutureLocationsAreRejected() {
         long now = 1_000_000L;
         assertTrue(LocationSamplePolicy.isFresh(now, now - 15_000L));

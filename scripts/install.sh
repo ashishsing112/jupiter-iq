@@ -29,7 +29,14 @@ BACKUP_DIR="$ROOT/outputs/backups"
 BACKUP="$BACKUP_DIR/jupiter-iq-$(date +%Y%m%d-%H%M%S).db"
 if "$ADB" -s "$SERIAL" shell pm path com.jupiteriq.app >/dev/null 2>&1; then
   mkdir -p "$BACKUP_DIR"
-  "$ADB" -s "$SERIAL" exec-out run-as com.jupiteriq.app cat databases/jupiter_iq.db > "$BACKUP" || { rm -f "$BACKUP"; echo "Existing database backup was unavailable; installation stopped." >&2; exit 1; }
+  # Copy on the phone, then pull: streaming the file through exec-out stalls on weak Wi-Fi debugging links.
+  TMP=/data/local/tmp/jupiter-iq-backup.db
+  fail() { rm -f "$BACKUP"; echo "Existing database backup was unavailable; installation stopped." >&2; exit 1; }
+  "$ADB" -s "$SERIAL" shell "run-as com.jupiteriq.app cat databases/jupiter_iq.db > $TMP" || fail
+  "$ADB" -s "$SERIAL" pull "$TMP" "$BACKUP" >/dev/null || fail
+  REMOTE_MD5="$("$ADB" -s "$SERIAL" shell md5sum "$TMP" | awk '{print $1}')"
+  [[ "$REMOTE_MD5" == "$(md5sum "$BACKUP" | awk '{print $1}')" ]] || fail
+  "$ADB" -s "$SERIAL" shell rm -f "$TMP"
   echo "Existing Jupiter IQ data backed up to $BACKUP"
 fi
 

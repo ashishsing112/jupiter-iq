@@ -15,6 +15,10 @@ public final class RideMonitoringService extends Service implements LocationList
     private static final int NOTIFICATION_ID = 60;
     private static final long WATCHDOG_MS = 10_000L, RECOVERY_COOLDOWN_MS = 30_000L, BLE_STATIONARY_STOP_MS = 60_000L;
     private static final long GOOD_FIX_INTERVAL_MS = 15_000L, MAX_DISTANCE_GAP_MS = 120_000L;
+    // No minimum distance: while stopped, GPS must keep reporting so a standstill reads as
+    // fresh zero-speed fixes rather than a GPS outage (ride 8 lost 4m43s to a 2 m minimum).
+    private static final long GPS_INTERVAL_MS = 2_000L;
+    private static final float GPS_MIN_DISTANCE_M = 0f;
 
     private RideDatabase db;
     private BleCaptureRecorder capture;
@@ -85,7 +89,7 @@ public final class RideMonitoringService extends Service implements LocationList
         acquireWakeLock();
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.7.2-import-names heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.7.3-gps-standstill heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         startSensors();
     }
 
@@ -111,7 +115,7 @@ public final class RideMonitoringService extends Service implements LocationList
 
     private void registerLocationUpdates(String reason) {
         if (!hasLocationPermission() || locations == null) { setGpsState("GPS: permission required"); return; }
-        try { locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 2f, this); } catch (IllegalArgumentException | SecurityException e) { db.addDiagnostic(rideId, "GPS_REGISTER_FAILED", "provider=gps reason=" + reason + " error=" + e.getClass().getSimpleName()); }
+        try { locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, GPS_INTERVAL_MS, GPS_MIN_DISTANCE_M, this); } catch (IllegalArgumentException | SecurityException e) { db.addDiagnostic(rideId, "GPS_REGISTER_FAILED", "provider=gps reason=" + reason + " error=" + e.getClass().getSimpleName()); }
         try { locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5_000L, 5f, this); } catch (IllegalArgumentException | SecurityException e) { db.addDiagnostic(rideId, "GPS_REGISTER_FAILED", "provider=network reason=" + reason + " error=" + e.getClass().getSimpleName()); }
     }
 
@@ -336,8 +340,14 @@ public final class RideMonitoringService extends Service implements LocationList
                 .putExtra("duration_ms", duration).putExtra("moving_duration_ms", movingDurationMs)
                 .putExtra("max_speed_kmh", maxSpeed * 3.6f);
         sendBroadcast(i);
-        getSystemService(NotificationManager.class).notify(NOTIFICATION_ID,
-                notification(rideState + (rideId == null ? "" : String.format(Locale.ROOT, " • %.2f km • %s", distanceM / 1000, gpsState))));
+        String text = rideState + (rideId == null ? "" : String.format(Locale.ROOT, " • %.2f km • %s", distanceM / 1000, gpsState));
+        if (bluetoothOff()) text = "Bluetooth is off: no scooter data • " + text;
+        getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification(text));
+    }
+
+    private boolean bluetoothOff() {
+        android.bluetooth.BluetoothManager m = getSystemService(android.bluetooth.BluetoothManager.class);
+        return m == null || m.getAdapter() == null || !m.getAdapter().isEnabled();
     }
 
     private Notification notification(String text) {

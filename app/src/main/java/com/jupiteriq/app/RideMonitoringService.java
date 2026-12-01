@@ -11,6 +11,8 @@ import java.util.Locale;
 
 public final class RideMonitoringService extends Service implements LocationListener, RideDetector.Listener, BleManager.Listener {
     public static final String ACTION_START = "com.jupiteriq.app.START", ACTION_STOP = "com.jupiteriq.app.STOP", ACTION_STATE = "com.jupiteriq.app.STATE";
+    /** When true (default), GPS and the wake lock run only while the scooter is connected or a ride is active. */
+    public static final String PREF_GPS_WITH_SCOOTER = "gps_only_with_scooter";
     private static final String CHANNEL = "ride-monitoring";
     private static final int NOTIFICATION_ID = 60;
     private static final long WATCHDOG_MS = 10_000L, RECOVERY_COOLDOWN_MS = 30_000L, BLE_STATIONARY_STOP_MS = 60_000L;
@@ -46,6 +48,16 @@ public final class RideMonitoringService extends Service implements LocationList
     private Double nativeOdometerKm, rideNativeStartKm, rideNativeEndKm;
     private Integer nativeSpeedKmh, nativeRangeKm, nativeEconomyKmpl;
     private long nativeOdometerWall, nativeSpeedWall, rideNativeStartWall, rideNativeEndWall, lastNativePublishElapsed;
+    // Standby: GPS off until the scooter's Bluetooth link appears.
+    private boolean gpsActive;
+    private long gpsOnElapsed, lastScooterElapsed;
+    private final BroadcastReceiver bluetoothReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            int state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1);
+            if (state == android.bluetooth.BluetoothAdapter.STATE_ON || state == android.bluetooth.BluetoothAdapter.STATE_OFF)
+                updateGpsMode(state == android.bluetooth.BluetoothAdapter.STATE_ON ? "bluetooth_on" : "bluetooth_off");
+        }
+    };
 
     private final Runnable watchdog = new Runnable() {
         @Override public void run() {
@@ -64,8 +76,8 @@ public final class RideMonitoringService extends Service implements LocationList
             long locationAge = lastAuthoritativeElapsed == 0 ? now - serviceStartElapsed : now - lastAuthoritativeElapsed;
             boolean exempt = p != null && p.isIgnoringBatteryOptimizations(getPackageName());
             db.addDiagnostic(rideId, "HEALTH", String.format(Locale.ROOT,
-                    "battery=%d gps_fixes=%d network_fixes=%d gps_age_ms=%d location_age_ms=%d gps_state=%s power_save=%s battery_exempt=%s screen_on=%s ble_packets=%d ble_connected=%s ride_state=%s rejected_points=%d rejected_distance_m=%.1f",
-                    batteryPercent(), gpsFixes, networkFixes, gpsAge, locationAge, gpsState,
+                    "battery=%d gps_active=%s gps_fixes=%d network_fixes=%d gps_age_ms=%d location_age_ms=%d gps_state=%s power_save=%s battery_exempt=%s screen_on=%s ble_packets=%d ble_connected=%s ride_state=%s rejected_points=%d rejected_distance_m=%.1f",
+                    batteryPercent(), gpsActive, gpsFixes, networkFixes, gpsAge, locationAge, gpsState,
                     p != null && p.isPowerSaveMode(), exempt, p != null && p.isInteractive(), blePackets, bleConnected, detector.getState(), rejectedPoints, rejectedDistanceM));
             handler.postDelayed(this, 60_000L);
         }
@@ -94,10 +106,11 @@ public final class RideMonitoringService extends Service implements LocationList
         detector = new RideDetector(this);
         ble = new BleManager(this, this);
         locations = getSystemService(LocationManager.class);
-        acquireWakeLock();
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.8.1-auto-reconnect heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.9.0-scooter-autostart heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        IntentFilter bluetooth = new IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(bluetoothReceiver, bluetooth, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(bluetoothReceiver, bluetooth);
         startSensors();
     }
 
@@ -110,13 +123,35 @@ public final class RideMonitoringService extends Service implements LocationList
 
     private void startSensors() {
         getSharedPreferences("jupiter", MODE_PRIVATE).edit().putBoolean("monitoring", true).apply();
-        registerLocationUpdates("monitoring_start");
+        // GPS runs for a grace period at start, then standby turns it off until the scooter connects.
+        lastScooterElapsed = SystemClock.elapsedRealtime();
+        setGpsActive(true, "monitoring_start");
         ble.start();
         handler.post(watchdog);
         handler.postDelayed(heartbeat, 60_000L);
         db.addDiagnostic(null, "MONITORING_START", "fine_location=" + hasLocationPermission() + " gps_enabled=" + isGpsEnabled() + " battery=" + batteryPercent());
-        publish("Waiting for movement");
+        publish(stateLabel());
     }
+
+    private boolean standbyEnabled() { return getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(PREF_GPS_WITH_SCOOTER, true); }
+
+    private void updateGpsMode(String reason) {
+        if (shuttingDown) return;
+        long sinceScooter = SystemClock.elapsedRealtime() - lastScooterElapsed;
+        setGpsActive(ScooterPresencePolicy.gpsNeeded(standbyEnabled(), !bluetoothOff(), bleConnected, rideId != null, sinceScooter), reason);
+    }
+
+    private void setGpsActive(boolean active, String reason) {
+        if (active == gpsActive) return;
+        gpsActive = active;
+        if (active) { acquireWakeLock(); gpsOnElapsed = SystemClock.elapsedRealtime(); registerLocationUpdates(reason); }
+        else { stopLocationUpdates(); releaseWakeLock(); currentSpeed = 0; previous = null; }
+        db.addDiagnostic(rideId, active ? "GPS_ON" : "GPS_STANDBY", "reason=" + reason + " ble_connected=" + bleConnected + " bluetooth_on=" + !bluetoothOff());
+        setGpsState(active ? "GPS: acquiring" : "GPS: off • waiting for scooter");
+        publish(stateLabel());
+    }
+
+    private String stateLabel() { return rideId != null ? "Recording ride" : gpsActive ? "Waiting for movement" : "Waiting for scooter"; }
 
     private boolean hasLocationPermission() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
     private boolean isGpsEnabled() { try { return locations != null && locations.isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (Exception e) { return false; } }
@@ -137,12 +172,15 @@ public final class RideMonitoringService extends Service implements LocationList
     }
 
     private void runGpsWatchdog() {
+        updateGpsMode("watchdog");
+        if (!gpsActive) { setGpsState("GPS: off • waiting for scooter"); return; }
         long elapsed = SystemClock.elapsedRealtime(), wall = System.currentTimeMillis();
-        long gpsAge = lastGpsElapsed == 0 ? elapsed - serviceStartElapsed : elapsed - lastGpsElapsed;
-        long locationAge = lastAuthoritativeElapsed == 0 ? elapsed - serviceStartElapsed : elapsed - lastAuthoritativeElapsed;
+        // Ages count from when GPS was last switched on, so standby time is not mistaken for an outage.
+        long gpsAge = elapsed - Math.max(lastGpsElapsed, gpsOnElapsed);
+        long locationAge = elapsed - Math.max(lastAuthoritativeElapsed, gpsOnElapsed);
         if (!hasLocationPermission()) setGpsState("GPS: permission required");
         else if (!isGpsEnabled()) setGpsState("GPS: location services off");
-        else if (lastGpsElapsed == 0) setGpsState(gpsAge > 30_000L ? "GPS: no fix" : "GPS: acquiring");
+        else if (lastGpsElapsed < gpsOnElapsed) setGpsState(gpsAge > 30_000L ? "GPS: no fix" : "GPS: acquiring");
         else if (gpsAge <= 10_000L) setGpsState("GPS: healthy");
         else if (gpsAge <= 30_000L) setGpsState("GPS: degraded");
         else if (gpsAge <= 120_000L) setGpsState("GPS: stale • recovering");
@@ -171,6 +209,7 @@ public final class RideMonitoringService extends Service implements LocationList
     }
 
     @Override public void onLocationChanged(Location location) {
+        if (!gpsActive) return; // a fix delivered just after standby must not start a ride
         long elapsed = SystemClock.elapsedRealtime();
         boolean fromGps = LocationManager.GPS_PROVIDER.equals(location.getProvider());
         if (!fromGps) { lastNetworkElapsed = elapsed; networkFixes++; }
@@ -210,7 +249,7 @@ public final class RideMonitoringService extends Service implements LocationList
         if (networkFallback) db.addDiagnostic(rideId, "LOCATION_FALLBACK", "network speed used accuracy_m=" + location.getAccuracy());
 
         if (rideId != null) recordRideLocation(location, now, speed);
-        publish(rideId == null ? "Waiting for movement" : "Recording ride");
+        publish(stateLabel());
     }
 
     private void recordRideLocation(Location location, long now, float speed) {
@@ -318,15 +357,18 @@ public final class RideMonitoringService extends Service implements LocationList
         lastEndedRideId = rideId; lastEndReason = reason; lastEstimatedEnd = estimatedEnd;
         rideId = null; previous = null; bleSeenDuringRide = false; bothUnavailableSince = 0; currentSpeed = 0;
         publish(reason.equals("monitoring_stopped") ? "Monitoring stopped" : "Ride saved");
+        updateGpsMode("ride_saved");
     }
 
-    @Override public void onState(String state) { bleState = state; db.addDiagnostic(rideId, "BLE_STATE", state); publish(rideId == null ? "Waiting for movement" : "Recording ride"); }
+    @Override public void onState(String state) { bleState = state; db.addDiagnostic(rideId, "BLE_STATE", state); publish(stateLabel()); }
     @Override public void onDiagnostic(String type, String detail) { db.addDiagnostic(rideId, type, detail); }
 
     @Override public void onConnectionChanged(boolean connected, String reason) {
         bleConnected = connected;
         PowerManager power = getSystemService(PowerManager.class);
         db.addDiagnostic(rideId, "BLE_LINK", "connected=" + connected + " reason=" + reason + " screen_on=" + (power != null && power.isInteractive()));
+        lastScooterElapsed = SystemClock.elapsedRealtime();
+        updateGpsMode(connected ? "scooter_connected" : "scooter_disconnected");
         if (connected) { cancelBleStop(); if (rideId != null) bleSeenDuringRide = true; }
         else if (rideId != null && bleSeenDuringRide && !shuttingDown) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
     }
@@ -355,7 +397,7 @@ public final class RideMonitoringService extends Service implements LocationList
             }
         }
         long elapsed = SystemClock.elapsedRealtime();
-        if (elapsed - lastNativePublishElapsed >= 1_000L) { lastNativePublishElapsed = elapsed; publish(rideId == null ? "Waiting for movement" : "Recording ride"); }
+        if (elapsed - lastNativePublishElapsed >= 1_000L) { lastNativePublishElapsed = elapsed; publish(stateLabel()); }
     }
 
     @Override public void onBleSessionStart(String sessionId, long wallMs, long elapsedNanos, String address, String mode) {
@@ -383,7 +425,7 @@ public final class RideMonitoringService extends Service implements LocationList
     private void scheduleBleStationaryStop(long delayMs) { if (bleStopScheduled) return; bleStopScheduled = true; handler.postDelayed(bleStationaryStop, delayMs); }
     private void cancelBleStop() { handler.removeCallbacks(bleStationaryStop); bleStopScheduled = false; }
 
-    private void setGpsState(String state) { if (!state.equals(gpsState)) { gpsState = state; db.addDiagnostic(rideId, "GPS_STATE", state); publish(rideId == null ? "Waiting for movement" : "Recording ride"); } }
+    private void setGpsState(String state) { if (!state.equals(gpsState)) { gpsState = state; db.addDiagnostic(rideId, "GPS_STATE", state); publish(stateLabel()); } }
 
     private void publish(String rideState) {
         long duration = rideId == null ? 0 : Math.max(0, System.currentTimeMillis() - rideStart);
@@ -430,8 +472,8 @@ public final class RideMonitoringService extends Service implements LocationList
     @SuppressLint("WakelockTimeout") private void acquireWakeLock() {
         PowerManager p = getSystemService(PowerManager.class);
         if (p == null) return;
-        wakeLock = p.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JupiterIQ:RideMonitoring");
-        wakeLock.setReferenceCounted(false); wakeLock.acquire();
+        if (wakeLock == null) { wakeLock = p.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JupiterIQ:RideMonitoring"); wakeLock.setReferenceCounted(false); }
+        if (!wakeLock.isHeld()) wakeLock.acquire();
     }
 
     private void releaseWakeLock() { if (wakeLock != null && wakeLock.isHeld()) wakeLock.release(); }
@@ -451,6 +493,7 @@ public final class RideMonitoringService extends Service implements LocationList
 
     @Override public void onDestroy() {
         shuttingDown = true; handler.removeCallbacksAndMessages(null);
+        try { unregisterReceiver(bluetoothReceiver); } catch (IllegalArgumentException ignored) {}
         db.addDiagnostic(rideId, "SERVICE_DESTROY", "battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " network_fixes=" + networkFixes + " ble_packets=" + blePackets);
         detector.stop(System.currentTimeMillis(), "service_destroyed"); ble.stop(); stopLocationUpdates(); releaseWakeLock();
         if (capture != null) capture.flushAndStop(); db.close(); super.onDestroy();

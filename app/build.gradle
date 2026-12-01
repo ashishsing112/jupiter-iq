@@ -2,7 +2,7 @@ plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'com.jupiteriq.app'
  compileSdk 35
- defaultConfig { applicationId 'com.jupiteriq.app'; minSdk 31; targetSdk 35; versionCode 19; versionName '0.8.1-auto-reconnect' }
+ defaultConfig { applicationId 'com.jupiteriq.app'; minSdk 31; targetSdk 35; versionCode 20; versionName '0.9.0-scooter-autostart' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies { testImplementation 'junit:junit:4.13.2' }

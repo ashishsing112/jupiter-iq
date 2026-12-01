@@ -15,7 +15,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private static final int PERMISSION_REQUEST = 10, EXPORT_REQUEST = 11, ENABLE_BLUETOOTH_REQUEST = 12;
     private TextView serviceState, gpsState, bleState, speed, speedLabel, distance, duration, maxSpeed, scooterLine, reliabilityWarning;
-    private Button monitorButton;
+    private Button monitorButton, gpsModeButton;
     private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             serviceState.setText(intent.getStringExtra("ride_state"));
@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,28,28,28);
         root.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets x=insets.getInsets(WindowInsets.Type.systemBars()); v.setPadding(28+x.left,28+x.top,28+x.right,28+x.bottom); return insets; });
-        root.addView(text("JUPITER IQ  /  0.8.1 SCOOTER ALPHA",23));
+        root.addView(text("JUPITER IQ  /  0.9.0 SCOOTER ALPHA",23));
         serviceState=text("Monitoring is off",18); root.addView(serviceState);
         gpsState=text("GPS: monitoring off",15); root.addView(gpsState);
         bleState=text("BLE: idle",15); root.addView(bleState);
@@ -53,9 +53,10 @@ public class MainActivity extends Activity {
         addWeighted(actions,button("Fuel records",()->startActivity(new Intent(this,FuelActivity.class)))); root.addView(actions);
         root.addView(button("Trip A distance check",()->startActivity(new Intent(this,OdometerActivity.class))));
         root.addView(button("Bluetooth intelligence",()->startActivity(new Intent(this,BluetoothIntelligenceActivity.class))));
+        gpsModeButton=button("",this::toggleGpsMode); root.addView(gpsModeButton); updateGpsModeButton();
         root.addView(button("Battery and background settings",this::openBatterySettings));
         root.addView(button("Export all data (JSON)",this::beginExport));
-        TextView note=text("With Bluetooth and the status heartbeat on, speed, odometer, range and economy come from the scooter; GPS records the route and fills in when the scooter is not connected. Every app-visible Bluetooth payload is preserved before decoding.",13); note.setPadding(0,18,0,0); root.addView(note);
+        TextView note=text("Leave monitoring on: rides start by themselves when the scooter switches on, and GPS sleeps while it is off. With Bluetooth and the status heartbeat on, speed, odometer, range and economy come from the scooter; GPS records the route. Every app-visible Bluetooth payload is preserved before decoding.",13); note.setPadding(0,18,0,0); root.addView(note);
         setContentView(root);
     }
 
@@ -81,7 +82,10 @@ public class MainActivity extends Activity {
         if(bluetoothOff()){reliabilityWarning.setText("BLUETOOTH IS OFF: no scooter connection, telemetry or status heartbeat. Tap here to turn it on.\n"+background);reliabilityWarning.setTextColor(0xFFE53935);}else{reliabilityWarning.setText(background);reliabilityWarning.setTextColor(serviceState.getCurrentTextColor());}}
     private boolean bluetoothOff(){android.bluetooth.BluetoothManager m=getSystemService(android.bluetooth.BluetoothManager.class);return m==null||m.getAdapter()==null||!m.getAdapter().isEnabled();}
     @SuppressWarnings("deprecation") private void requestBluetooth(){if(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));return;}try{startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE),ENABLE_BLUETOOTH_REQUEST);}catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}}
-    private void updateMonitorButton(){if(monitorButton!=null)monitorButton.setText(isMonitoring()?"Stop ride monitoring":"Enable ride monitoring");}
+    private void updateMonitorButton(){if(monitorButton!=null)monitorButton.setText(isMonitoring()?"Turn off monitoring":"Turn on monitoring");}
+    private boolean gpsOnlyWithScooter(){return getSharedPreferences("jupiter",MODE_PRIVATE).getBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER,true);}
+    private void toggleGpsMode(){getSharedPreferences("jupiter",MODE_PRIVATE).edit().putBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER,!gpsOnlyWithScooter()).apply();updateGpsModeButton();}
+    private void updateGpsModeButton(){if(gpsModeButton!=null)gpsModeButton.setText(gpsOnlyWithScooter()?"GPS: only while scooter is on":"GPS: always on while monitoring");}
     private TextView text(String value,float size){TextView v=new TextView(this);v.setText(value);v.setTextSize(size);return v;}
     private TextView addLabel(LinearLayout root,String value){TextView v=text(value,12);v.setPadding(0,28,0,0);root.addView(v);return v;}
     private static String scooterSummary(Intent i){float odo=i.getFloatExtra("native_odometer_km",-1);if(odo<0)return "SCOOTER: no data yet (needs Bluetooth and the status heartbeat)";

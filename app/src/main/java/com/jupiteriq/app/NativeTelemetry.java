@@ -12,6 +12,12 @@ public final class NativeTelemetry {
     static final double MAX_RIDE_KM = 500.0;
     /** Readings this close to a ride's start and end mean Bluetooth covered the whole ride. */
     public static final long COVERAGE_MARGIN_MS = 60_000L;
+    /**
+     * GPS distance outside the readings that still counts as full coverage: twice the odometer's 0.1 km step.
+     * On 1 Dec 2026 the scooter was switched off 117 m of parking drift before ride 13's GPS end, and the link
+     * came up 83 m into ride 14, yet ride 14 started from ride 13's final reading.
+     */
+    public static final double MAX_UNCOVERED_KM = 0.2;
     /** Ride detection lags the real start, so a reading this soon before it is the trip's start odometer. */
     public static final long PRE_RIDE_MS = 120_000L;
 
@@ -48,11 +54,22 @@ public final class NativeTelemetry {
         return d < 0 || d > MAX_RIDE_KM ? null : Math.round(d * 10.0) / 10.0;
     }
 
-    /** "complete" only when readings bracket the ride; otherwise the scooter distance would undercount. */
-    public static String coverageStatus(Long firstReadingMs, Long lastReadingMs, long rideStartMs, long rideEndMs) {
+    /**
+     * "complete" only when readings bracket the ride, in time or because GPS moved too little outside them
+     * to change the odometer; otherwise the scooter distance would undercount.
+     */
+    public static String coverageStatus(Long firstReadingMs, Long lastReadingMs, long rideStartMs, long rideEndMs, double uncoveredGpsKm) {
         if (firstReadingMs == null || lastReadingMs == null) return "unavailable";
         boolean start = firstReadingMs <= rideStartMs + COVERAGE_MARGIN_MS;
         boolean end = lastReadingMs >= rideEndMs - COVERAGE_MARGIN_MS;
-        return start && end ? "complete" : "partial";
+        return (start && end) || uncoveredGpsKm <= MAX_UNCOVERED_KM ? "complete" : "partial";
+    }
+
+    /** Great-circle distance in km, so coverage can be checked without Android's Location class. */
+    public static double gpsKm(double lat1, double lon1, double lat2, double lon2) {
+        double p1 = Math.toRadians(lat1), p2 = Math.toRadians(lat2);
+        double dp = p2 - p1, dl = Math.toRadians(lon2 - lon1);
+        double h = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+        return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h)));
     }
 }

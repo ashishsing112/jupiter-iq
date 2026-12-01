@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 1 December 2026\
-**Installed version:** `0.8.0-native-telemetry`\
-**Version code:** 18 (database schema 6)\
+**Installed version:** `0.9.1-coverage`\
+**Version code:** 21 (database schema 7)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — native telemetry working (v0.8.0, 1 December 2026)**
+## **Latest update — auto-reconnect proven, scooter auto-start installed (v0.9.1, 1 December 2026)**
+
+Rides 13 (25.6 km) and 14 (22.3 km) on 1 December had scooter odometer coverage for the whole trip and matched GPS within 0.1 km. A mid-ride Bluetooth drop reconnected in 3 s with the screen off (v0.8.1). v0.9.1 counts a ride as fully covered when no more than 0.2 km of GPS track falls outside the scooter readings. It also installs v0.9.0's scooter auto-start, so monitoring can stay on all day. See [JUPITER-IQ-v0.9.1-CHANGELOG.md](JUPITER-IQ-v0.9.1-CHANGELOG.md).
+
+## **Earlier update — native telemetry working (v0.8.0, 1 December 2026)**
 
 The status heartbeat unlocked native telemetry on the first ride with Bluetooth on (30 Nov 2026, 18:18). Three sessions returned 7,604 `5A 10`, 4,596 `5A 18` and 151 `5A 19` frames for 1,437 `5B 4A` packets. No frame arrived before the first `5B 4A`.
 

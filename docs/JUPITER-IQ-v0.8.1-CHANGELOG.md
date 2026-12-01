@@ -24,4 +24,4 @@ Database schema: 6 (unchanged)
 
 - 27/27 JVM tests pass. Android lint: 0 errors, 14 warnings (all hard-coded UI text).
 - Installed over v0.8.0 by USB on 1 December 2026. Backup: `outputs/backups/jupiter-iq-20261201-113327.db` (laptop only).
-- Not yet road-tested. The deciding test is a ride where the link drops mid-ride.
+- Road-tested on 1 December 2026 (ride 13): a status 8 drop at 13:27:49 reconnected by auto-connect in 3 s with the screen off. See the v0.9.1 changelog.

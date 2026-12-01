@@ -8,7 +8,7 @@ import java.util.*;
 
 public final class RideDatabase extends SQLiteOpenHelper {
     private static final String NAME = "jupiter_iq.db";
-    private static final int VERSION = 6;
+    private static final int VERSION = 7;
     // Dashboard photograph observed at approximately 17:47 IST on 28 Nov 2026.
     private static final long KNOWN_CALIBRATION_END_MS = 1_795_868_279_000L;
 
@@ -56,6 +56,8 @@ public final class RideDatabase extends SQLiteOpenHelper {
             for (String column : NATIVE_COLUMNS.split(",")) db.execSQL("ALTER TABLE rides ADD COLUMN " + column);
             backfillNativeDistances(db);
         }
+        // Schema 7 judges coverage by uncovered GPS distance as well as time, so earlier rides are re-checked.
+        if (oldVersion == 6) backfillNativeDistances(db);
     }
 
     // Scooter odometer distance, stored beside GPS distance and never replacing it.
@@ -70,9 +72,31 @@ public final class RideDatabase extends SQLiteOpenHelper {
                 Double first = odometerAt(db, start - NativeTelemetry.PRE_RIDE_MS, end + NativeTelemetry.COVERAGE_MARGIN_MS, "ASC", firstMs);
                 Double last = odometerAt(db, start - NativeTelemetry.PRE_RIDE_MS, end + NativeTelemetry.COVERAGE_MARGIN_MS, "DESC", lastMs);
                 if (first == null) continue;
-                writeNative(db, id, first, last, NativeTelemetry.coverageStatus(firstMs[0], lastMs[0], start, end));
+                writeNative(db, id, first, last, NativeTelemetry.coverageStatus(firstMs[0], lastMs[0], start, end, uncoveredGpsKm(db, id, start, end, firstMs[0], lastMs[0])));
             }
         }
+    }
+
+    /**
+     * GPS distance of a ride's track before the first or after the last scooter reading; gaps count as straight lines.
+     * Points after the ride's end only confirmed the stop, so their drift is left out.
+     */
+    private static double uncoveredGpsKm(SQLiteDatabase db, long rideId, long rideStartMs, long rideEndMs, long firstMs, long lastMs) {
+        double km = 0; double[] prev = null; boolean prevOutside = false;
+        try (Cursor c = db.rawQuery("SELECT timestamp_ms,latitude,longitude FROM location_points WHERE ride_id=? AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms",
+                new String[]{Long.toString(rideId), Long.toString(rideStartMs), Long.toString(rideEndMs)})) {
+            while (c.moveToNext()) {
+                long t = c.getLong(0); double[] p = {c.getDouble(1), c.getDouble(2)};
+                boolean outside = t < firstMs || t > lastMs;
+                if (prev != null && (outside || prevOutside)) km += NativeTelemetry.gpsKm(prev[0], prev[1], p[0], p[1]);
+                prev = p; prevOutside = outside;
+            }
+        }
+        return km;
+    }
+
+    public synchronized double uncoveredGpsKm(long rideId, long rideStartMs, long rideEndMs, long firstMs, long lastMs) {
+        return uncoveredGpsKm(getReadableDatabase(), rideId, rideStartMs, rideEndMs, firstMs, lastMs);
     }
 
     private static Double odometerAt(SQLiteDatabase db, long fromMs, long toMs, String order, long[] timeOut) {

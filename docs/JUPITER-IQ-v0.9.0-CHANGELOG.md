@@ -32,4 +32,4 @@ Android's companion-device wake-up was not used. A service started from the back
 ## Verification
 
 - 31/31 JVM tests pass. Android lint: 0 errors, 14 warnings (all hard-coded UI text).
-- Not yet installed (the phone was disconnected) and not yet road-tested.
+- Not installed on its own: it reached the phone as part of v0.9.1 on 1 December 2026. Not yet road-tested.

@@ -108,7 +108,7 @@ public final class RideMonitoringService extends Service implements LocationList
         locations = getSystemService(LocationManager.class);
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.9.0-scooter-autostart heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.9.1-coverage heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         IntentFilter bluetooth = new IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(bluetoothReceiver, bluetooth, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(bluetoothReceiver, bluetooth);
         startSensors();
@@ -349,10 +349,11 @@ public final class RideMonitoringService extends Service implements LocationList
                 stationaryDurationMs, gpsUnavailableDurationMs, lastValidLocationWall, rejectedPoints,
                 rejectedDistanceM, reason, confidence);
         if (rideNativeStartKm != null) {
-            String nativeStatus = NativeTelemetry.coverageStatus(rideNativeStartWall, rideNativeEndWall, rideStart, estimatedEnd);
+            double uncoveredKm = db.uncoveredGpsKm(rideId, rideStart, estimatedEnd, rideNativeStartWall, rideNativeEndWall);
+            String nativeStatus = NativeTelemetry.coverageStatus(rideNativeStartWall, rideNativeEndWall, rideStart, estimatedEnd, uncoveredKm);
             db.updateNativeDistance(rideId, rideNativeStartKm, rideNativeEndKm, nativeStatus);
             db.addDiagnostic(rideId, "RIDE_NATIVE_DISTANCE", "status=" + nativeStatus + " start_km=" + rideNativeStartKm + " end_km=" + rideNativeEndKm
-                    + " first_ms=" + rideNativeStartWall + " last_ms=" + rideNativeEndWall);
+                    + " first_ms=" + rideNativeStartWall + " last_ms=" + rideNativeEndWall + " uncovered_gps_km=" + String.format(java.util.Locale.US, "%.3f", uncoveredKm));
         }
         lastEndedRideId = rideId; lastEndReason = reason; lastEstimatedEnd = estimatedEnd;
         rideId = null; previous = null; bleSeenDuringRide = false; bothUnavailableSince = 0; currentSpeed = 0;

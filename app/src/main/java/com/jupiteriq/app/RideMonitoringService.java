@@ -64,9 +64,9 @@ public final class RideMonitoringService extends Service implements LocationList
             long locationAge = lastAuthoritativeElapsed == 0 ? now - serviceStartElapsed : now - lastAuthoritativeElapsed;
             boolean exempt = p != null && p.isIgnoringBatteryOptimizations(getPackageName());
             db.addDiagnostic(rideId, "HEALTH", String.format(Locale.ROOT,
-                    "battery=%d gps_fixes=%d network_fixes=%d gps_age_ms=%d location_age_ms=%d gps_state=%s power_save=%s battery_exempt=%s ble_packets=%d ble_connected=%s ride_state=%s rejected_points=%d rejected_distance_m=%.1f",
+                    "battery=%d gps_fixes=%d network_fixes=%d gps_age_ms=%d location_age_ms=%d gps_state=%s power_save=%s battery_exempt=%s screen_on=%s ble_packets=%d ble_connected=%s ride_state=%s rejected_points=%d rejected_distance_m=%.1f",
                     batteryPercent(), gpsFixes, networkFixes, gpsAge, locationAge, gpsState,
-                    p != null && p.isPowerSaveMode(), exempt, blePackets, bleConnected, detector.getState(), rejectedPoints, rejectedDistanceM));
+                    p != null && p.isPowerSaveMode(), exempt, p != null && p.isInteractive(), blePackets, bleConnected, detector.getState(), rejectedPoints, rejectedDistanceM));
             handler.postDelayed(this, 60_000L);
         }
     };
@@ -97,7 +97,7 @@ public final class RideMonitoringService extends Service implements LocationList
         acquireWakeLock();
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.8.0-native-telemetry heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.8.1-auto-reconnect heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         startSensors();
     }
 
@@ -325,7 +325,8 @@ public final class RideMonitoringService extends Service implements LocationList
 
     @Override public void onConnectionChanged(boolean connected, String reason) {
         bleConnected = connected;
-        db.addDiagnostic(rideId, "BLE_LINK", "connected=" + connected + " reason=" + reason);
+        PowerManager power = getSystemService(PowerManager.class);
+        db.addDiagnostic(rideId, "BLE_LINK", "connected=" + connected + " reason=" + reason + " screen_on=" + (power != null && power.isInteractive()));
         if (connected) { cancelBleStop(); if (rideId != null) bleSeenDuringRide = true; }
         else if (rideId != null && bleSeenDuringRide && !shuttingDown) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
     }

@@ -12,6 +12,7 @@ import java.util.*;
 /**
  * Observation by default: the only remote write is the standard notification/indication CCCD.
  * When the user opts in, it also sends TVS Connect's {@code 5B 4A} phone-status packet (see {@link StatusPacket}).
+ * Finds the scooter with an address-filtered scan, then reconnects after drops with background auto-connect.
  */
 @SuppressLint("MissingPermission")
 public final class BleManager {
@@ -52,6 +53,9 @@ public final class BleManager {
     private long operationSequence;
     private Runnable statusTask;
     private long statusWrites;
+    // The scooter as last seen in a scan; Android needs a scanned device to auto-connect to a random address.
+    private BluetoothDevice lastDevice;
+    private Runnable autoConnectRefresh;
 
     public BleManager(Context context, Listener listener) {
         this.context = context.getApplicationContext(); this.listener = listener;
@@ -77,14 +81,26 @@ public final class BleManager {
     private SharedPreferences prefs() { return context.getSharedPreferences("jupiter", Context.MODE_PRIVATE); }
     private String target() { return prefs().getString("scooter_address", DEFAULT_ADDRESS); }
     private boolean heartbeatEnabled() { return prefs().getBoolean(PREF_STATUS_HEARTBEAT, false); }
+    private boolean screenOn() { PowerManager p = context.getSystemService(PowerManager.class); return p != null && p.isInteractive(); }
 
     private void scan() {
         if (!running || !permitted()) { listener.onState("BLE: permission unavailable"); return; }
         if (adapter == null || !adapter.isEnabled()) { listener.onState("BLE: Bluetooth is off; retrying"); scheduleReconnect(); return; }
+        String address = target();
+        if (!BluetoothAdapter.checkBluetoothAddress(address)) { listener.onState("BLE: invalid scooter address " + address); return; }
         scanner = adapter.getBluetoothLeScanner();
         if (scanner == null) { scheduleReconnect(); return; }
-        scanning = true; listener.onState("BLE: scanning for scooter"); scanner.startScan(scanCallback);
-        handler.postDelayed(() -> { if (scanning) { stopScan(); scheduleReconnect(); } }, 15_000L);
+        // Filtered by address: Android keeps these running with the screen off, whereas unfiltered scans pause.
+        List<ScanFilter> filters = Collections.singletonList(new ScanFilter.Builder().setDeviceAddress(address).build());
+        ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
+        scanning = true; listener.onState("BLE: scanning for scooter");
+        listener.onDiagnostic("BLE_SCAN_START", "filter=address screen_on=" + screenOn());
+        scanner.startScan(filters, settings, scanCallback);
+        handler.postDelayed(() -> {
+            if (!scanning) return;
+            stopScan(); listener.onDiagnostic("BLE_SCAN_RESULT", "found=false screen_on=" + screenOn());
+            if (lastDevice != null) connect(lastDevice, true); else scheduleReconnect();
+        }, BleReconnectPolicy.SCAN_WINDOW_MS);
     }
 
     private void stopScan() { if (scanning) { scanning = false; if (scanner != null && permitted()) scanner.stopScan(scanCallback); } }
@@ -93,23 +109,40 @@ public final class BleManager {
         @Override public void onScanResult(int type, ScanResult result) {
             if (!running || !permitted()) return;
             BluetoothDevice device = result.getDevice();
-            if (!target().equalsIgnoreCase(device.getAddress())) return;
-            stopScan(); connect(device);
+            if (!target().equalsIgnoreCase(device.getAddress()) || !scanning) return;
+            stopScan(); lastDevice = device;
+            listener.onDiagnostic("BLE_SCAN_RESULT", "found=true rssi=" + result.getRssi() + " screen_on=" + screenOn());
+            connect(device, false);
         }
         @Override public void onScanFailed(int error) { listener.onDiagnostic("BLE_SCAN_FAILED", "error=" + error); listener.onState("BLE: scan failed " + error); scheduleReconnect(); }
     };
 
-    private void connect(BluetoothDevice device) {
+    /** autoConnect=true waits in the Bluetooth controller until the scooter is in range, with no scanning. */
+    private void connect(BluetoothDevice device, boolean autoConnect) {
         if (!running || !permitted()) return;
+        if (adapter == null || !adapter.isEnabled()) { listener.onState("BLE: Bluetooth is off; retrying"); scheduleReconnect(); return; }
         listener.onState("BLE: connecting"); subscribed = false; connected = false;
         sessionId = UUID.randomUUID().toString(); packetSequence = 0; operationSequence = 0; statusWrites = 0;
         listener.onBleSessionStart(sessionId, System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(), device.getAddress(),
                 heartbeatEnabled() ? "status_heartbeat" : "standard_monitoring");
-        event("CONNECT_ATTEMPT", "address=" + device.getAddress() + " bond_state=" + device.getBondState(), null);
-        listener.onDiagnostic("BLE_CONNECT_ATTEMPT", "address=" + device.getAddress() + " bond_state=" + device.getBondState());
-        gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE);
-        connectionTimeout = () -> { if (running && gatt != null) { listener.onState("BLE: connection timeout"); closeAndRetry("connection_timeout"); } };
-        handler.postDelayed(connectionTimeout, 20_000L);
+        String detail = "address=" + device.getAddress() + " bond_state=" + device.getBondState() + " auto_connect=" + autoConnect + " screen_on=" + screenOn();
+        event("CONNECT_ATTEMPT", detail, null);
+        listener.onDiagnostic("BLE_CONNECT_ATTEMPT", detail);
+        BluetoothGatt pending = device.connectGatt(context, autoConnect, callback, BluetoothDevice.TRANSPORT_LE);
+        gatt = pending;
+        if (pending == null) { closeAndRetry("connect_gatt_unavailable"); return; }
+        if (autoConnect) {
+            listener.onState("BLE: waiting for scooter");
+            autoConnectRefresh = () -> {
+                if (!running || gatt != pending || connected) return;
+                listener.onDiagnostic("BLE_AUTO_CONNECT_REFRESH", "waited_ms=" + BleReconnectPolicy.AUTO_CONNECT_REFRESH_MS + " screen_on=" + screenOn());
+                gatt = null; if (permitted()) pending.disconnect(); pending.close(); endSession("auto_connect_refresh"); scan();
+            };
+            handler.postDelayed(autoConnectRefresh, BleReconnectPolicy.AUTO_CONNECT_REFRESH_MS);
+        } else {
+            connectionTimeout = () -> { if (running && gatt == pending) { listener.onState("BLE: connection timeout"); closeAndRetry("connection_timeout"); } };
+            handler.postDelayed(connectionTimeout, 20_000L);
+        }
     }
 
     private void discoverAfterBond(BluetoothGatt current) {
@@ -211,12 +244,17 @@ public final class BleManager {
 
     private void closeAndRetry(String reason) {
         if (connectionTimeout != null) handler.removeCallbacks(connectionTimeout);
+        if (autoConnectRefresh != null) handler.removeCallbacks(autoConnectRefresh);
         cancelHeartbeat(); subscribed = false;
         if (connected) { connected = false; listener.onConnectionChanged(false, reason); }
         BluetoothGatt old = gatt; gatt = null;
         if (old != null) { if (permitted()) old.disconnect(); old.close(); }
         endSession(reason);
-        scheduleReconnect();
+        if (lastDevice == null) { scheduleReconnect(); return; }
+        // Re-arm a background connection straight away instead of waiting for a scan to see the scooter.
+        long delay = BleReconnectPolicy.autoConnectDelayMs(reconnectAttempt++);
+        listener.onState("BLE: reconnecting in " + delay / 1000 + "s");
+        handler.postDelayed(() -> { if (running && gatt == null) connect(lastDevice, true); }, delay);
     }
 
     private void event(String type, String detail, Integer status) {
@@ -241,6 +279,7 @@ public final class BleManager {
                 event("CONNECTION_STATE", "state=" + state, status);
                 if (status == BluetoothGatt.GATT_SUCCESS && state == BluetoothProfile.STATE_CONNECTED) {
                     if (connectionTimeout != null) handler.removeCallbacks(connectionTimeout);
+                    if (autoConnectRefresh != null) handler.removeCallbacks(autoConnectRefresh);
                     connected = true; listener.onConnectionChanged(true, "gatt_connected"); listener.onState("BLE: connected"); discoverAfterBond(current);
                 } else if (state == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) closeAndRetry("gatt_disconnected_status_" + status);
             });

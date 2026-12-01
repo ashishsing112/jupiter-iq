@@ -42,6 +42,10 @@ public final class RideMonitoringService extends Service implements LocationList
     private Long lastEndedRideId;
     private String lastEndReason;
     private long lastEstimatedEnd;
+    // Latest scooter readings, and the odometer readings bracketing the current ride.
+    private Double nativeOdometerKm, rideNativeStartKm, rideNativeEndKm;
+    private Integer nativeSpeedKmh, nativeRangeKm, nativeEconomyKmpl;
+    private long nativeOdometerWall, nativeSpeedWall, rideNativeStartWall, rideNativeEndWall, lastNativePublishElapsed;
 
     private final Runnable watchdog = new Runnable() {
         @Override public void run() {
@@ -93,7 +97,7 @@ public final class RideMonitoringService extends Service implements LocationList
         acquireWakeLock();
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.7.4-ride-resume heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.8.0-native-telemetry heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         startSensors();
     }
 
@@ -257,8 +261,12 @@ public final class RideMonitoringService extends Service implements LocationList
         rideStart = timestamp; distanceM = 0; rejectedDistanceM = 0; maxSpeed = 0; previous = null;
         movingDurationMs = stationaryDurationMs = gpsUnavailableDurationMs = 0; lastStatsFixWall = 0; rejectedPoints = 0;
         bothUnavailableSince = 0; bleSeenDuringRide = bleConnected; lastMovingElapsed = SystemClock.elapsedRealtime();
+        boolean recentOdometer = nativeOdometerKm != null && nativeOdometerWall >= timestamp - NativeTelemetry.PRE_RIDE_MS;
+        rideNativeStartKm = rideNativeEndKm = recentOdometer ? nativeOdometerKm : null;
+        rideNativeStartWall = rideNativeEndWall = recentOdometer ? nativeOdometerWall : 0;
         rideId = db.startRide(timestamp);
-        db.addDiagnostic(rideId, "RIDE_START", "reason=two_movement_samples battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " ble_packets=" + blePackets + " ble_connected=" + bleConnected);
+        if (recentOdometer) db.updateNativeDistance(rideId, rideNativeStartKm, rideNativeEndKm, "recording");
+        db.addDiagnostic(rideId, "RIDE_START", "reason=two_movement_samples battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " ble_packets=" + blePackets + " ble_connected=" + bleConnected + " odometer_km=" + rideNativeStartKm);
         publish("Recording ride");
     }
 
@@ -301,6 +309,12 @@ public final class RideMonitoringService extends Service implements LocationList
         db.finishRide(rideId, rideStart, estimatedEnd, sessionClosed, distanceM, maxSpeed, movingDurationMs,
                 stationaryDurationMs, gpsUnavailableDurationMs, lastValidLocationWall, rejectedPoints,
                 rejectedDistanceM, reason, confidence);
+        if (rideNativeStartKm != null) {
+            String nativeStatus = NativeTelemetry.coverageStatus(rideNativeStartWall, rideNativeEndWall, rideStart, estimatedEnd);
+            db.updateNativeDistance(rideId, rideNativeStartKm, rideNativeEndKm, nativeStatus);
+            db.addDiagnostic(rideId, "RIDE_NATIVE_DISTANCE", "status=" + nativeStatus + " start_km=" + rideNativeStartKm + " end_km=" + rideNativeEndKm
+                    + " first_ms=" + rideNativeStartWall + " last_ms=" + rideNativeEndWall);
+        }
         lastEndedRideId = rideId; lastEndReason = reason; lastEstimatedEnd = estimatedEnd;
         rideId = null; previous = null; bleSeenDuringRide = false; bothUnavailableSince = 0; currentSpeed = 0;
         publish(reason.equals("monitoring_stopped") ? "Monitoring stopped" : "Ride saved");
@@ -320,6 +334,27 @@ public final class RideMonitoringService extends Service implements LocationList
         blePackets++; TelemetryDecoder.Frame frame = TelemetryDecoder.decode(data);
         db.addTelemetry(rideId, System.currentTimeMillis(), characteristic, TelemetryDecoder.hex(data), frame, currentSpeed * 3.6f);
         if (blePackets % 100 == 0) db.addDiagnostic(rideId, "BLE_PACKET_MILESTONE", "count=" + blePackets + " frame=" + frame.type);
+        handleNative(data);
+    }
+
+    private void handleNative(byte[] data) {
+        long now = System.currentTimeMillis();
+        Integer speed = NativeTelemetry.speedKmh(data), range = NativeTelemetry.rangeKm(data);
+        if (speed != null) { nativeSpeedKmh = speed; nativeSpeedWall = now; }
+        if (range != null) { nativeRangeKm = range; nativeEconomyKmpl = NativeTelemetry.averageEconomyKmpl(data); }
+        Double odometer = NativeTelemetry.odometerKm(data);
+        if (odometer != null) {
+            boolean changed = !odometer.equals(nativeOdometerKm);
+            nativeOdometerKm = odometer; nativeOdometerWall = now;
+            if (rideId != null) {
+                if (rideNativeStartKm == null) { rideNativeStartKm = odometer; rideNativeStartWall = now; changed = true; }
+                rideNativeEndKm = odometer; rideNativeEndWall = now;
+                // Writes only on each 0.1 km step, so a crash still leaves the readings so far.
+                if (changed) db.updateNativeDistance(rideId, rideNativeStartKm, rideNativeEndKm, "recording");
+            }
+        }
+        long elapsed = SystemClock.elapsedRealtime();
+        if (elapsed - lastNativePublishElapsed >= 1_000L) { lastNativePublishElapsed = elapsed; publish(rideId == null ? "Waiting for movement" : "Recording ride"); }
     }
 
     @Override public void onBleSessionStart(String sessionId, long wallMs, long elapsedNanos, String address, String mode) {
@@ -357,6 +392,14 @@ public final class RideMonitoringService extends Service implements LocationList
                 .putExtra("speed_kmh", currentSpeed * 3.6f).putExtra("distance_km", (float) (distanceM / 1000))
                 .putExtra("duration_ms", duration).putExtra("moving_duration_ms", movingDurationMs)
                 .putExtra("max_speed_kmh", maxSpeed * 3.6f);
+        long now = System.currentTimeMillis();
+        i.putExtra("native_speed_kmh", nativeSpeedKmh != null && now - nativeSpeedWall <= 3_000L ? nativeSpeedKmh : -1)
+                .putExtra("native_odometer_km", nativeOdometerKm == null ? -1f : nativeOdometerKm.floatValue())
+                .putExtra("native_odometer_wall_ms", nativeOdometerWall)
+                .putExtra("native_range_km", nativeRangeKm == null ? -1 : nativeRangeKm)
+                .putExtra("native_economy_kmpl", nativeEconomyKmpl == null ? -1 : nativeEconomyKmpl);
+        Double rideNative = rideId == null ? null : NativeTelemetry.rideDistanceKm(rideNativeStartKm, rideNativeEndKm);
+        i.putExtra("ride_native_km", rideNative == null ? -1f : rideNative.floatValue());
         sendBroadcast(i);
         String text = rideState + (rideId == null ? "" : String.format(Locale.ROOT, " • %.2f km • %s", distanceM / 1000, gpsState));
         if (bluetoothOff()) text = "Bluetooth is off: no scooter data • " + text;

@@ -4,16 +4,27 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 # **Jupiter IQ — Master Project Context**
 
-**Last updated:** 28 November 2026\
-**Installed version:** `0.6.5.1-reliability`\
-**Version code:** 12\
-**Latest locally built candidate:** `0.7.1-status-heartbeat` (version code 14; phone installation pending USB reconnection)\
+**Last updated:** 1 December 2026\
+**Installed version:** `0.8.0-native-telemetry`\
+**Version code:** 18 (database schema 6)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest candidate update — v0.7.1 status heartbeat**
+## **Latest update — native telemetry working (v0.8.0, 1 December 2026)**
+
+The status heartbeat unlocked native telemetry on the first ride with Bluetooth on (30 Nov 2026, 18:18). Three sessions returned 7,604 `5A 10`, 4,596 `5A 18` and 151 `5A 19` frames for 1,437 `5B 4A` packets. No frame arrived before the first `5B 4A`.
+
+- **Odometer** `5A 10` bytes 4–5 ÷ 10: verified against four dashboard photographs (1235.0, 1238.3, 1240.0, 1241.1 km). Lifetime vs Trip A is unresolved because Trip A has never been reset.
+- **Speed** `5A 10` byte 2 (km/h): r = 0.96 with GPS.
+- **Average economy** `5A 19` byte 8 and **range** byte 12: match the dashboard.
+
+v0.8.0 shows these on the dashboard and records each ride's scooter distance (last minus first odometer reading) beside GPS distance. Rides 10 and 11 backfilled to 3.3 km and 1.7 km, against 3.28 and 1.73 km by GPS. Ride 12 is `partial` because Bluetooth dropped after 55 s (status 8) and never reconnected; this is the main open Bluetooth issue.
+
+Other changes since 28 Nov: v0.7.2 import file names, v0.7.3 GPS reported at standstill plus a Bluetooth-off warning, v0.7.4 rides resuming within 5 minutes are joined. The repository is on GitHub at `https://github.com/ashishsing112/jupiter-iq`. See `docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md` and the changelogs in `docs/`.
+
+## **Earlier update — v0.7.1 status heartbeat**
 
 On 28 November 2026 the `5B 4A` layout was read directly from the existing decompiled TVS Connect source (`~/jupiter-iq/analysis/deep-v1/jadx-sources/com.tvs.bluetooth.core.utils.BlePacketsProvider.java`, `sendJupiterMobileData()`). The v0.5 packet is byte-identical to TVS Connect's default when it has no phone data. Byte 3 is the overspeed alert limit, which defaults to 120 unless the alert is set in TVS Connect. All Jupiter variants (U279, U566, U745) use the padded 20-byte form.
 

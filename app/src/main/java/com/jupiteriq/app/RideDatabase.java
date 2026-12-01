@@ -8,14 +8,15 @@ import java.util.*;
 
 public final class RideDatabase extends SQLiteOpenHelper {
     private static final String NAME = "jupiter_iq.db";
-    private static final int VERSION = 5;
+    private static final int VERSION = 6;
     // Dashboard photograph observed at approximately 17:47 IST on 28 Nov 2026.
     private static final long KNOWN_CALIBRATION_END_MS = 1_795_868_279_000L;
 
     public RideDatabase(Context context) { super(context, NAME, null, VERSION); }
 
     @Override public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE rides(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,end_ms INTEGER,distance_m REAL NOT NULL DEFAULT 0,duration_ms INTEGER NOT NULL DEFAULT 0,max_speed_mps REAL NOT NULL DEFAULT 0,avg_speed_mps REAL NOT NULL DEFAULT 0,status TEXT NOT NULL,session_closed_ms INTEGER,estimated_end_ms INTEGER,last_valid_gps_ms INTEGER,moving_duration_ms INTEGER NOT NULL DEFAULT 0,stationary_duration_ms INTEGER NOT NULL DEFAULT 0,gps_unavailable_duration_ms INTEGER NOT NULL DEFAULT 0,termination_reason TEXT,termination_confidence TEXT,gps_coverage_percentage REAL,data_quality_status TEXT NOT NULL DEFAULT 'unknown',rejected_points INTEGER NOT NULL DEFAULT 0,rejected_distance_m REAL NOT NULL DEFAULT 0)");
+        db.execSQL("CREATE TABLE rides(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,end_ms INTEGER,distance_m REAL NOT NULL DEFAULT 0,duration_ms INTEGER NOT NULL DEFAULT 0,max_speed_mps REAL NOT NULL DEFAULT 0,avg_speed_mps REAL NOT NULL DEFAULT 0,status TEXT NOT NULL,session_closed_ms INTEGER,estimated_end_ms INTEGER,last_valid_gps_ms INTEGER,moving_duration_ms INTEGER NOT NULL DEFAULT 0,stationary_duration_ms INTEGER NOT NULL DEFAULT 0,gps_unavailable_duration_ms INTEGER NOT NULL DEFAULT 0,termination_reason TEXT,termination_confidence TEXT,gps_coverage_percentage REAL,data_quality_status TEXT NOT NULL DEFAULT 'unknown',rejected_points INTEGER NOT NULL DEFAULT 0,rejected_distance_m REAL NOT NULL DEFAULT 0,"
+                + NATIVE_COLUMNS + ")");
         db.execSQL("CREATE TABLE location_points(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER NOT NULL,timestamp_ms INTEGER NOT NULL,latitude REAL NOT NULL,longitude REAL NOT NULL,accuracy_m REAL,speed_mps REAL,altitude_m REAL,FOREIGN KEY(ride_id) REFERENCES rides(id))");
         db.execSQL("CREATE TABLE telemetry(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER,timestamp_ms INTEGER NOT NULL,characteristic TEXT NOT NULL,hex TEXT NOT NULL,frame_type TEXT,candidate_speed_kmh INTEGER,gps_speed_kmh REAL)");
         db.execSQL("CREATE TABLE fuel_records(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp_ms INTEGER NOT NULL,litres REAL NOT NULL,cost REAL NOT NULL,odometer_km REAL,notes TEXT)");
@@ -51,6 +52,51 @@ public final class RideDatabase extends SQLiteOpenHelper {
             db.update("odometer_checks", calibration, "end_ms IS NULL AND ABS(start_km-1203.0)<0.01 AND source='trip_a'", null);
         }
         if (oldVersion < 5) createBleCaptureTables(db);
+        if (oldVersion < 6) {
+            for (String column : NATIVE_COLUMNS.split(",")) db.execSQL("ALTER TABLE rides ADD COLUMN " + column);
+            backfillNativeDistances(db);
+        }
+    }
+
+    // Scooter odometer distance, stored beside GPS distance and never replacing it.
+    private static final String NATIVE_COLUMNS = "native_start_odometer_km REAL,native_end_odometer_km REAL,native_distance_km REAL,native_distance_status TEXT";
+
+    /** Derives each ride's scooter distance from 5A 10 frames already captured live. */
+    private static void backfillNativeDistances(SQLiteDatabase db) {
+        try (Cursor rides = db.rawQuery("SELECT id,start_ms,COALESCE(end_ms,start_ms) FROM rides", null)) {
+            while (rides.moveToNext()) {
+                long id = rides.getLong(0), start = rides.getLong(1), end = rides.getLong(2);
+                long[] firstMs = new long[1], lastMs = new long[1];
+                Double first = odometerAt(db, start - NativeTelemetry.PRE_RIDE_MS, end + NativeTelemetry.COVERAGE_MARGIN_MS, "ASC", firstMs);
+                Double last = odometerAt(db, start - NativeTelemetry.PRE_RIDE_MS, end + NativeTelemetry.COVERAGE_MARGIN_MS, "DESC", lastMs);
+                if (first == null) continue;
+                writeNative(db, id, first, last, NativeTelemetry.coverageStatus(firstMs[0], lastMs[0], start, end));
+            }
+        }
+    }
+
+    private static Double odometerAt(SQLiteDatabase db, long fromMs, long toMs, String order, long[] timeOut) {
+        try (Cursor c = db.rawQuery("SELECT p.timestamp_ms,p.payload FROM ble_raw_packets p JOIN ble_connection_sessions s ON s.id=p.session_id "
+                + "WHERE s.recording_mode!='offline_import' AND p.direction='RX' AND p.frame_key='5A 10' AND p.payload_length>=6 "
+                + "AND p.timestamp_ms BETWEEN ? AND ? ORDER BY p.timestamp_ms " + order + " LIMIT 1", new String[]{Long.toString(fromMs), Long.toString(toMs)})) {
+            if (!c.moveToFirst()) return null;
+            timeOut[0] = c.getLong(0); return NativeTelemetry.odometerKm(c.getBlob(1));
+        }
+    }
+
+    private static void writeNative(SQLiteDatabase db, long rideId, Double startKm, Double endKm, String status) {
+        Double distance = "complete".equals(status) ? NativeTelemetry.rideDistanceKm(startKm, endKm) : null;
+        ContentValues v = new ContentValues();
+        if (startKm == null) v.putNull("native_start_odometer_km"); else v.put("native_start_odometer_km", startKm);
+        if (endKm == null) v.putNull("native_end_odometer_km"); else v.put("native_end_odometer_km", endKm);
+        if (distance == null) v.putNull("native_distance_km"); else v.put("native_distance_km", distance);
+        v.put("native_distance_status", distance == null && "complete".equals(status) ? "implausible" : status);
+        db.update("rides", v, "id=?", new String[]{Long.toString(rideId)});
+    }
+
+    /** Records the scooter odometer readings bracketing a ride; status is recording, complete or partial. */
+    public synchronized void updateNativeDistance(long rideId, Double startKm, Double endKm, String status) {
+        writeNative(getWritableDatabase(), rideId, startKm, endKm, status);
     }
 
     private static void createBleCaptureTables(SQLiteDatabase db) {
@@ -236,7 +282,7 @@ public final class RideDatabase extends SQLiteOpenHelper {
 
     public synchronized List<String> rideSummaries() {
         ArrayList<String> out = new ArrayList<>();
-        String sql = "SELECT start_ms,distance_m,duration_ms,moving_duration_ms,max_speed_mps,status,gps_coverage_percentage,COALESCE(termination_reason,'legacy'),data_quality_status FROM rides ORDER BY start_ms DESC";
+        String sql = "SELECT start_ms,distance_m,duration_ms,moving_duration_ms,max_speed_mps,status,gps_coverage_percentage,COALESCE(termination_reason,'legacy'),data_quality_status,native_distance_km,native_distance_status FROM rides ORDER BY start_ms DESC";
         try (Cursor c = getReadableDatabase().rawQuery(sql, null)) {
             while (c.moveToNext()) {
                 String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(c.getLong(0)));
@@ -245,9 +291,12 @@ public final class RideDatabase extends SQLiteOpenHelper {
                             when, c.getDouble(1) / 1000.0, c.getLong(2) / 60000, c.getDouble(4) * 3.6));
                 } else {
                     String coverage = c.isNull(6) ? "GPS coverage unavailable" : String.format(Locale.ROOT, "GPS %.0f%%", c.getDouble(6));
-                    out.add(String.format(Locale.ROOT, "%s\n%.2f km  •  moving %d min / session %d min  •  max %.1f km/h\n%s  •  %s  •  %s",
-                            when, c.getDouble(1) / 1000.0, c.getLong(3) / 60000, c.getLong(2) / 60000,
-                            c.getDouble(4) * 3.6, coverage, c.getString(5), c.getString(7)));
+                    String distance = c.isNull(9) ? String.format(Locale.ROOT, "%.2f km", c.getDouble(1) / 1000.0)
+                            : String.format(Locale.ROOT, "%.1f km scooter (GPS %.2f km)", c.getDouble(9), c.getDouble(1) / 1000.0);
+                    String scooter = "partial".equals(c.getString(10)) ? "  •  scooter data partial" : "";
+                    out.add(String.format(Locale.ROOT, "%s\n%s  •  moving %d min / session %d min  •  max %.1f km/h\n%s  •  %s  •  %s%s",
+                            when, distance, c.getLong(3) / 60000, c.getLong(2) / 60000,
+                            c.getDouble(4) * 3.6, coverage, c.getString(5), c.getString(7), scooter));
                 }
             }
         }

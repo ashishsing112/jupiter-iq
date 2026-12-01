@@ -4,7 +4,7 @@ import java.util.Locale;
 
 /** Immutable application-visible BLE payload. Capture precedes every decoder. */
 public final class RawBlePacket {
-    public static final String DECODER_VERSION = "foundation-1";
+    public static final String DECODER_VERSION = "telemetry-2";
     public final String sessionId, direction, eventType, serviceUuid, characteristicUuid,
             descriptorUuid, operationId;
     public final long sequence, timestampMs, elapsedNanos;

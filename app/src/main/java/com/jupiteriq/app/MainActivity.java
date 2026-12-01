@@ -14,15 +14,19 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int PERMISSION_REQUEST = 10, EXPORT_REQUEST = 11, ENABLE_BLUETOOTH_REQUEST = 12;
-    private TextView serviceState, gpsState, bleState, speed, distance, duration, maxSpeed, reliabilityWarning;
+    private TextView serviceState, gpsState, bleState, speed, speedLabel, distance, duration, maxSpeed, scooterLine, reliabilityWarning;
     private Button monitorButton;
     private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             serviceState.setText(intent.getStringExtra("ride_state"));
             gpsState.setText(intent.getStringExtra("gps_state"));
             bleState.setText(intent.getStringExtra("ble_state"));
-            speed.setText(String.format(Locale.ROOT, "%.1f km/h", intent.getFloatExtra("speed_kmh", 0)));
-            distance.setText(String.format(Locale.ROOT, "%.2f km", intent.getFloatExtra("distance_km", 0)));
+            int scooterSpeed = intent.getIntExtra("native_speed_kmh", -1);
+            if (scooterSpeed >= 0) { speed.setText(scooterSpeed + " km/h"); speedLabel.setText("CURRENT SPEED  •  SCOOTER"); }
+            else { speed.setText(String.format(Locale.ROOT, "%.1f km/h", intent.getFloatExtra("speed_kmh", 0))); speedLabel.setText("CURRENT SPEED  •  GPS"); }
+            float rideScooterKm = intent.getFloatExtra("ride_native_km", -1);
+            distance.setText(rideScooterKm >= 0 ? String.format(Locale.ROOT, "%.1f km", rideScooterKm) : String.format(Locale.ROOT, "%.2f km", intent.getFloatExtra("distance_km", 0)));
+            scooterLine.setText(scooterSummary(intent));
             duration.setText(formatDuration(intent.getLongExtra("duration_ms", 0)));
             maxSpeed.setText(String.format(Locale.ROOT, "%.1f km/h", intent.getFloatExtra("max_speed_kmh", 0)));
             updateMonitorButton(); updateReliabilityWarning();
@@ -33,15 +37,16 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28,28,28,28);
         root.setOnApplyWindowInsetsListener((v, insets) -> { android.graphics.Insets x=insets.getInsets(WindowInsets.Type.systemBars()); v.setPadding(28+x.left,28+x.top,28+x.right,28+x.bottom); return insets; });
-        root.addView(text("JUPITER IQ  /  0.7.4 TELEMETRY ALPHA",23));
+        root.addView(text("JUPITER IQ  /  0.8.0 SCOOTER ALPHA",23));
         serviceState=text("Monitoring is off",18); root.addView(serviceState);
         gpsState=text("GPS: monitoring off",15); root.addView(gpsState);
         bleState=text("BLE: idle",15); root.addView(bleState);
         reliabilityWarning=text("",13); reliabilityWarning.setPadding(0,10,0,0); reliabilityWarning.setOnClickListener(v->{if(bluetoothOff())requestBluetooth();}); root.addView(reliabilityWarning);
-        addLabel(root,"CURRENT SPEED"); speed=metric(root,"0.0 km/h");
+        speedLabel=addLabel(root,"CURRENT SPEED"); speed=metric(root,"0.0 km/h");
         LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
         distance=metricColumn(row,"DISTANCE","0.00 km"); duration=metricColumn(row,"DURATION","00:00:00"); maxSpeed=metricColumn(row,"MAX SPEED","0.0 km/h");
         root.addView(row,new LinearLayout.LayoutParams(-1,0,1));
+        scooterLine=text("SCOOTER: no data yet",14); scooterLine.setPadding(0,0,0,12); root.addView(scooterLine);
         monitorButton=button("Enable ride monitoring",this::toggleMonitoring); root.addView(monitorButton);
         LinearLayout actions=new LinearLayout(this); actions.setOrientation(LinearLayout.HORIZONTAL);
         addWeighted(actions,button("Ride history",()->startActivity(new Intent(this,HistoryActivity.class))));
@@ -50,7 +55,7 @@ public class MainActivity extends Activity {
         root.addView(button("Bluetooth intelligence",()->startActivity(new Intent(this,BluetoothIntelligenceActivity.class))));
         root.addView(button("Battery and background settings",this::openBatterySettings));
         root.addView(button("Export all data (JSON)",this::beginExport));
-        TextView note=text("GPS supplies verified ride speed and route data. Every app-visible BLE payload is preserved before decoding. Native odometer decoding remains provisional. The optional TVS phone-status heartbeat stays off unless you turn it on under Bluetooth intelligence.",13); note.setPadding(0,18,0,0); root.addView(note);
+        TextView note=text("With Bluetooth and the status heartbeat on, speed, odometer, range and economy come from the scooter; GPS records the route and fills in when the scooter is not connected. Every app-visible Bluetooth payload is preserved before decoding.",13); note.setPadding(0,18,0,0); root.addView(note);
         setContentView(root);
     }
 
@@ -78,7 +83,11 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation") private void requestBluetooth(){if(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));return;}try{startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE),ENABLE_BLUETOOTH_REQUEST);}catch(ActivityNotFoundException e){startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}}
     private void updateMonitorButton(){if(monitorButton!=null)monitorButton.setText(isMonitoring()?"Stop ride monitoring":"Enable ride monitoring");}
     private TextView text(String value,float size){TextView v=new TextView(this);v.setText(value);v.setTextSize(size);return v;}
-    private void addLabel(LinearLayout root,String value){TextView v=text(value,12);v.setPadding(0,28,0,0);root.addView(v);}
+    private TextView addLabel(LinearLayout root,String value){TextView v=text(value,12);v.setPadding(0,28,0,0);root.addView(v);return v;}
+    private static String scooterSummary(Intent i){float odo=i.getFloatExtra("native_odometer_km",-1);if(odo<0)return "SCOOTER: no data yet (needs Bluetooth and the status heartbeat)";
+        int range=i.getIntExtra("native_range_km",-1),economy=i.getIntExtra("native_economy_kmpl",-1);long seen=i.getLongExtra("native_odometer_wall_ms",0);
+        String age=System.currentTimeMillis()-seen<=10_000L?"live":"last seen "+java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date(seen));
+        return String.format(Locale.ROOT,"SCOOTER  •  Odo %.1f km%s%s  •  %s",odo,range>=0?"  •  Range "+range+" km":"",economy>=0?"  •  "+economy+" km/l":"",age);}
     private TextView metric(LinearLayout root,String value){TextView v=text(value,36);root.addView(v);return v;}
     private TextView metricColumn(LinearLayout row,String label,String value){LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);TextView l=text(label,11),v=text(value,20);col.addView(l);col.addView(v);row.addView(col,new LinearLayout.LayoutParams(0,-2,1));return v;}
     private Button button(String label,Runnable action){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->action.run());return b;}

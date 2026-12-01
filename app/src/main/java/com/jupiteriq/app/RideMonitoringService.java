@@ -34,8 +34,8 @@ public final class RideMonitoringService extends Service implements LocationList
     private long rideStart, serviceStartElapsed, lastGpsElapsed, lastAuthoritativeElapsed, lastValidLocationWall;
     private long lastNetworkElapsed, lastPoorFixLog, lastRecoveryElapsed, lastMovingElapsed, bothUnavailableSince;
     private long lastStatsFixWall, movingDurationMs, stationaryDurationMs, gpsUnavailableDurationMs;
-    private double distanceM, rejectedDistanceM;
-    private float maxSpeed, currentSpeed, lastStatsSpeed;
+    private double distanceM, rejectedDistanceM, heldWalkM;
+    private float maxSpeed, currentSpeed, rideSpeed, lastStatsSpeed;
     private int gpsFixes, networkFixes, blePackets, rejectedPoints;
     private Location previous;
     private String bleState = "BLE: starting", gpsState = "GPS: acquiring";
@@ -51,9 +51,12 @@ public final class RideMonitoringService extends Service implements LocationList
     // Standby: GPS off until the scooter's Bluetooth link appears.
     private boolean gpsActive;
     private long gpsOnElapsed, lastScooterElapsed;
+    // Walking after the scooter is switched off reads as standstill; its distance is held in heldWalkM.
+    private final ScooterOffGuard scooterOff = new ScooterOffGuard();
     private final BroadcastReceiver bluetoothReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             int state = intent.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, -1);
+            if (state == android.bluetooth.BluetoothAdapter.STATE_OFF) clearScooterOff("bluetooth_off");
             if (state == android.bluetooth.BluetoothAdapter.STATE_ON || state == android.bluetooth.BluetoothAdapter.STATE_OFF)
                 updateGpsMode(state == android.bluetooth.BluetoothAdapter.STATE_ON ? "bluetooth_on" : "bluetooth_off");
         }
@@ -89,10 +92,10 @@ public final class RideMonitoringService extends Service implements LocationList
         long nowElapsed = SystemClock.elapsedRealtime();
         long locationAge = lastAuthoritativeElapsed == 0 ? Long.MAX_VALUE : nowElapsed - lastAuthoritativeElapsed;
         long stationaryFor = nowElapsed - lastMovingElapsed;
-        if (locationAge <= RideEndPolicy.GPS_STALE_MS && currentSpeed <= RideDetector.STATIONARY_SPEED_MPS && stationaryFor >= BLE_STATIONARY_STOP_MS) {
+        if (locationAge <= RideEndPolicy.GPS_STALE_MS && rideSpeed <= RideDetector.STATIONARY_SPEED_MPS && stationaryFor >= BLE_STATIONARY_STOP_MS) {
             db.addDiagnostic(rideId, "RIDE_END_CANDIDATE", "ble_disconnected stationary_ms=" + stationaryFor + " location_age_ms=" + locationAge);
             detector.stop(System.currentTimeMillis(), "ble_disconnected_stationary");
-        } else if (locationAge <= RideEndPolicy.GPS_STALE_MS && currentSpeed <= RideDetector.STATIONARY_SPEED_MPS) {
+        } else if (locationAge <= RideEndPolicy.GPS_STALE_MS && rideSpeed <= RideDetector.STATIONARY_SPEED_MPS) {
             scheduleBleStationaryStop(Math.max(1_000L, BLE_STATIONARY_STOP_MS - stationaryFor));
         }
     };
@@ -108,7 +111,7 @@ public final class RideMonitoringService extends Service implements LocationList
         locations = getSystemService(LocationManager.class);
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.9.1-coverage heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.9.2-walk-guard heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         IntentFilter bluetooth = new IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(bluetoothReceiver, bluetooth, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(bluetoothReceiver, bluetooth);
         startSensors();
@@ -145,7 +148,7 @@ public final class RideMonitoringService extends Service implements LocationList
         if (active == gpsActive) return;
         gpsActive = active;
         if (active) { acquireWakeLock(); gpsOnElapsed = SystemClock.elapsedRealtime(); registerLocationUpdates(reason); }
-        else { stopLocationUpdates(); releaseWakeLock(); currentSpeed = 0; previous = null; }
+        else { stopLocationUpdates(); releaseWakeLock(); currentSpeed = rideSpeed = 0; previous = null; }
         db.addDiagnostic(rideId, active ? "GPS_ON" : "GPS_STANDBY", "reason=" + reason + " ble_connected=" + bleConnected + " bluetooth_on=" + !bluetoothOff());
         setGpsState(active ? "GPS: acquiring" : "GPS: off • waiting for scooter");
         publish(stateLabel());
@@ -238,22 +241,25 @@ public final class RideMonitoringService extends Service implements LocationList
         lastAuthoritativeElapsed = elapsed;
         lastValidLocationWall = now;
         currentSpeed = speed;
+        boolean wasOff = scooterOff.isOff();
+        rideSpeed = scooterOff.rideSpeed(speed);
+        if (wasOff && !scooterOff.isOff()) scooterOffCleared("vehicle_speed");
         if (fromGps) setGpsState("GPS: healthy"); else setGpsState("GPS: stale • network fallback");
 
-        if (speed > RideDetector.STATIONARY_SPEED_MPS) {
+        if (rideSpeed > RideDetector.STATIONARY_SPEED_MPS) {
             lastMovingElapsed = elapsed;
             cancelBleStop();
             if (rideId != null && bleSeenDuringRide && !bleConnected) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
         }
-        detector.sample(now, elapsed, speed);
+        detector.sample(now, elapsed, rideSpeed);
         if (networkFallback) db.addDiagnostic(rideId, "LOCATION_FALLBACK", "network speed used accuracy_m=" + location.getAccuracy());
 
-        if (rideId != null) recordRideLocation(location, now, speed);
+        if (rideId != null) recordRideLocation(location, now, rideSpeed);
         publish(stateLabel());
     }
 
     private void recordRideLocation(Location location, long now, float speed) {
-        accumulateDurations(now);
+        accumulateDurations(now, speed);
         if (previous != null) {
             long dt = now - previous.getTime();
             float step = previous.distanceTo(location);
@@ -267,6 +273,7 @@ public final class RideMonitoringService extends Service implements LocationList
                         && previous.getSpeed() <= RideDetector.STATIONARY_SPEED_MPS
                         && step <= Math.max(location.getAccuracy(), previous.getAccuracy()) * 1.2;
                 if (step > maxPlausible) rejectLocation("implausible_jump dt_ms=" + dt + " step_m=" + step, step);
+                else if (scooterOff.isOff()) heldWalkM += step;
                 else if (stationaryDrift) rejectedDistanceM += step;
                 else distanceM += step;
             }
@@ -278,14 +285,14 @@ public final class RideMonitoringService extends Service implements LocationList
         previous = new Location(location);
     }
 
-    private void accumulateDurations(long now) {
+    private void accumulateDurations(long now, float speed) {
         if (lastStatsFixWall > 0) {
             long dt = now - lastStatsFixWall;
             if (dt > 0 && dt <= GOOD_FIX_INTERVAL_MS) {
                 if (lastStatsSpeed > RideDetector.STATIONARY_SPEED_MPS) movingDurationMs += dt; else stationaryDurationMs += dt;
             } else if (dt > GOOD_FIX_INTERVAL_MS) gpsUnavailableDurationMs += dt;
         }
-        lastStatsFixWall = now; lastStatsSpeed = currentSpeed;
+        lastStatsFixWall = now; lastStatsSpeed = speed;
     }
 
     private void rejectLocation(String detail, double rejectedM) {
@@ -297,7 +304,7 @@ public final class RideMonitoringService extends Service implements LocationList
     @Override public void onRideStart(long timestamp) {
         if (lastEndedRideId != null && RideEndPolicy.shouldResume(lastEndReason, lastEstimatedEnd, timestamp)) { resumeRide(timestamp); return; }
         lastEndedRideId = null;
-        rideStart = timestamp; distanceM = 0; rejectedDistanceM = 0; maxSpeed = 0; previous = null;
+        rideStart = timestamp; distanceM = 0; rejectedDistanceM = 0; heldWalkM = 0; maxSpeed = 0; previous = null;
         movingDurationMs = stationaryDurationMs = gpsUnavailableDurationMs = 0; lastStatsFixWall = 0; rejectedPoints = 0;
         bothUnavailableSince = 0; bleSeenDuringRide = bleConnected; lastMovingElapsed = SystemClock.elapsedRealtime();
         boolean recentOdometer = nativeOdometerKm != null && nativeOdometerWall >= timestamp - NativeTelemetry.PRE_RIDE_MS;
@@ -325,12 +332,10 @@ public final class RideMonitoringService extends Service implements LocationList
         cancelBleStop();
         long estimatedEnd;
         String confidence;
-        if (reason.equals("stationary_timeout") || reason.equals("ble_disconnected_stationary")) {
+        boolean stationaryStop = reason.equals("stationary_timeout") || reason.equals("ble_disconnected_stationary");
+        if (stationaryStop) {
             estimatedEnd = Math.max(rideStart, detector.getLastMovementWallMs());
             confidence = reason.equals("stationary_timeout") ? "high" : "medium";
-            // The confirmation grace period proves the stop but is not part of the physical ride.
-            long confirmedStationaryAfterEnd = Math.max(0, Math.min(sessionClosed, lastStatsFixWall) - estimatedEnd);
-            stationaryDurationMs = Math.max(0, stationaryDurationMs - confirmedStationaryAfterEnd);
         } else if (reason.equals("gps_and_ble_unavailable") || reason.equals("gps_unavailable_timeout") || reason.equals("service_destroyed")) {
             estimatedEnd = Math.max(rideStart, lastValidLocationWall);
             confidence = "low";
@@ -338,13 +343,21 @@ public final class RideMonitoringService extends Service implements LocationList
             estimatedEnd = sessionClosed;
             confidence = reason.equals("monitoring_stopped") ? "manual" : "low";
         }
+        // Walking after the scooter was switched off is not part of the ride, however the ride was stopped.
+        if (scooterOff.isOff()) estimatedEnd = Math.max(rideStart, Math.min(estimatedEnd, detector.getLastMovementWallMs()));
+        if (stationaryStop || scooterOff.isOff()) {
+            // The confirmation grace period proves the stop but is not part of the physical ride.
+            long confirmedStationaryAfterEnd = Math.max(0, Math.min(sessionClosed, lastStatsFixWall) - estimatedEnd);
+            stationaryDurationMs = Math.max(0, stationaryDurationMs - confirmedStationaryAfterEnd);
+        }
         if (lastStatsFixWall > 0 && estimatedEnd > lastStatsFixWall) {
             long tail = estimatedEnd - lastStatsFixWall;
             if (tail <= GOOD_FIX_INTERVAL_MS) {
                 if (lastStatsSpeed > RideDetector.STATIONARY_SPEED_MPS) movingDurationMs += tail; else stationaryDurationMs += tail;
             } else gpsUnavailableDurationMs += tail;
         }
-        db.addDiagnostic(rideId, "RIDE_STOP", "reason=" + reason + " confidence=" + confidence + " estimated_end_ms=" + estimatedEnd + " session_closed_ms=" + sessionClosed + " distance_m=" + Math.round(distanceM) + " moving_ms=" + movingDurationMs + " stationary_ms=" + stationaryDurationMs + " gps_unavailable_ms=" + gpsUnavailableDurationMs);
+        db.addDiagnostic(rideId, "RIDE_STOP", "reason=" + reason + " confidence=" + confidence + " estimated_end_ms=" + estimatedEnd + " session_closed_ms=" + sessionClosed + " distance_m=" + Math.round(distanceM) + " moving_ms=" + movingDurationMs + " stationary_ms=" + stationaryDurationMs + " gps_unavailable_ms=" + gpsUnavailableDurationMs
+                + " scooter_off=" + scooterOff.isOff() + " walk_excluded_m=" + Math.round(heldWalkM));
         db.finishRide(rideId, rideStart, estimatedEnd, sessionClosed, distanceM, maxSpeed, movingDurationMs,
                 stationaryDurationMs, gpsUnavailableDurationMs, lastValidLocationWall, rejectedPoints,
                 rejectedDistanceM, reason, confidence);
@@ -356,7 +369,7 @@ public final class RideMonitoringService extends Service implements LocationList
                     + " first_ms=" + rideNativeStartWall + " last_ms=" + rideNativeEndWall + " uncovered_gps_km=" + String.format(java.util.Locale.US, "%.3f", uncoveredKm));
         }
         lastEndedRideId = rideId; lastEndReason = reason; lastEstimatedEnd = estimatedEnd;
-        rideId = null; previous = null; bleSeenDuringRide = false; bothUnavailableSince = 0; currentSpeed = 0;
+        rideId = null; previous = null; bleSeenDuringRide = false; bothUnavailableSince = 0; currentSpeed = rideSpeed = 0; heldWalkM = 0;
         publish(reason.equals("monitoring_stopped") ? "Monitoring stopped" : "Ride saved");
         updateGpsMode("ride_saved");
     }
@@ -369,6 +382,9 @@ public final class RideMonitoringService extends Service implements LocationList
         PowerManager power = getSystemService(PowerManager.class);
         db.addDiagnostic(rideId, "BLE_LINK", "connected=" + connected + " reason=" + reason + " screen_on=" + (power != null && power.isInteractive()));
         lastScooterElapsed = SystemClock.elapsedRealtime();
+        if (connected) clearScooterOff("reconnected");
+        else if (scooterOff.onDisconnect(nativeSpeedKmh, nativeSpeedWall, System.currentTimeMillis()))
+            db.addDiagnostic(rideId, "SCOOTER_OFF", "last_speed_kmh=0 last_frame_age_ms=" + (System.currentTimeMillis() - nativeSpeedWall));
         updateGpsMode(connected ? "scooter_connected" : "scooter_disconnected");
         if (connected) { cancelBleStop(); if (rideId != null) bleSeenDuringRide = true; }
         else if (rideId != null && bleSeenDuringRide && !shuttingDown) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
@@ -421,6 +437,19 @@ public final class RideMonitoringService extends Service implements LocationList
     @Override public void onRawPacket(RawBlePacket packet) {
         // This handoff always happens before the compatibility decoder callback.
         capture.packet(packet);
+    }
+
+    private void clearScooterOff(String reason) {
+        if (!scooterOff.isOff()) return;
+        scooterOff.clear();
+        scooterOffCleared(reason);
+    }
+
+    /** The scooter was not off after all, so the slow movement held back was riding. */
+    private void scooterOffCleared(String reason) {
+        db.addDiagnostic(rideId, "SCOOTER_OFF_CLEARED", "reason=" + reason + " held_m=" + Math.round(heldWalkM) + " ride_active=" + (rideId != null));
+        if (rideId != null) distanceM += heldWalkM;
+        heldWalkM = 0;
     }
 
     private void scheduleBleStationaryStop(long delayMs) { if (bleStopScheduled) return; bleStopScheduled = true; handler.postDelayed(bleStationaryStop, delayMs); }

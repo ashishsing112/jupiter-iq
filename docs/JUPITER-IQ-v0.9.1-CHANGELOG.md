@@ -36,7 +36,7 @@ Neither gap could move the odometer's 0.1 km step.
 
 ## Known issue: walking after parking counts as riding
 
-Walking speed (about 5 km/h) is above the ride-start threshold of 1.4 m/s. Once the scooter is switched off, a walk keeps the ride open and adds the walk to its GPS distance and duration. With monitoring on all day, a walk within 5 minutes of parking could also rejoin the ride. On 1 December this added about 0.1 km to each ride. The scooter distance is unaffected.
+Walking speed (about 5 km/h) is above the ride-start threshold of 1.4 m/s. Once the scooter is switched off, a walk keeps the ride open and adds the walk to its GPS distance and duration. With monitoring on all day, a walk within 5 minutes of parking could also rejoin the ride. On 1 December this added about 0.1 km to each ride. The scooter distance is unaffected. Fixed in v0.9.2.
 
 ## Verification
 

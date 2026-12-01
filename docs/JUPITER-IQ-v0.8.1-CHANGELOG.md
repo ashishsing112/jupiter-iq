@@ -23,5 +23,5 @@ Database schema: 6 (unchanged)
 ## Verification
 
 - 27/27 JVM tests pass. Android lint: 0 errors, 14 warnings (all hard-coded UI text).
-- **Not yet installed:** the phone was not connected over USB or Wi-Fi when the build finished.
+- Installed over v0.8.0 by USB on 1 December 2026. Backup: `outputs/backups/jupiter-iq-20261201-113327.db` (laptop only).
 - Not yet road-tested. The deciding test is a ride where the link drops mid-ride.

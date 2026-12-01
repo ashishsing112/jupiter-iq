@@ -14,7 +14,7 @@ public final class NativeTelemetry {
     public static final long COVERAGE_MARGIN_MS = 60_000L;
     /**
      * GPS distance outside the readings that still counts as full coverage: twice the odometer's 0.1 km step.
-     * On 1 Dec 2026 the scooter was switched off 117 m of parking drift before ride 13's GPS end, and the link
+     * On 1 Dec 2026 the rider walked 117 m after switching the scooter off, before ride 13's GPS end, and the link
      * came up 83 m into ride 14, yet ride 14 started from ride 13's final reading.
      */
     public static final double MAX_UNCOVERED_KM = 0.2;

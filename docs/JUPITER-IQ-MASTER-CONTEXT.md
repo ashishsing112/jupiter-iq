@@ -5,8 +5,8 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 1 December 2026\
-**Installed version:** `0.9.2-walk-guard`\
-**Version code:** 22 (database schema 7)\
+**Installed version:** `0.9.3-scooter-speed`\
+**Version code:** 23 (database schema 7)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
@@ -14,7 +14,7 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 ## **Latest update — auto-reconnect proven, scooter auto-start installed (v0.9.1, 1 December 2026)**
 
-Rides 13 (25.6 km) and 14 (22.3 km) on 1 December had scooter odometer coverage for the whole trip and matched GPS within 0.1 km. A mid-ride Bluetooth drop reconnected in 3 s with the screen off (v0.8.1). v0.9.1 counts a ride as fully covered when no more than 0.2 km of GPS track falls outside the scooter readings. It also installs v0.9.0's scooter auto-start, so monitoring can stay on all day. See [JUPITER-IQ-v0.9.1-CHANGELOG.md](JUPITER-IQ-v0.9.1-CHANGELOG.md). v0.9.2 stops walking after switching the scooter off from extending or restarting a ride. See [JUPITER-IQ-v0.9.2-CHANGELOG.md](JUPITER-IQ-v0.9.2-CHANGELOG.md).
+Rides 13 (25.6 km) and 14 (22.3 km) on 1 December had scooter odometer coverage for the whole trip and matched GPS within 0.1 km. A mid-ride Bluetooth drop reconnected in 3 s with the screen off (v0.8.1). v0.9.1 counts a ride as fully covered when no more than 0.2 km of GPS track falls outside the scooter readings. It also installs v0.9.0's scooter auto-start, so monitoring can stay on all day. See [JUPITER-IQ-v0.9.1-CHANGELOG.md](JUPITER-IQ-v0.9.1-CHANGELOG.md). v0.9.2 stops walking after switching the scooter off from extending or restarting a ride. See [JUPITER-IQ-v0.9.2-CHANGELOG.md](JUPITER-IQ-v0.9.2-CHANGELOG.md). v0.9.3 detects and measures rides with the scooter's speedometer by default, with a dashboard toggle for GPS. See [JUPITER-IQ-v0.9.3-CHANGELOG.md](JUPITER-IQ-v0.9.3-CHANGELOG.md).
 
 ## **Earlier update — native telemetry working (v0.8.0, 1 December 2026)**
 

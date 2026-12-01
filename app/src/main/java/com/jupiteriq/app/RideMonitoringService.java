@@ -13,6 +13,8 @@ public final class RideMonitoringService extends Service implements LocationList
     public static final String ACTION_START = "com.jupiteriq.app.START", ACTION_STOP = "com.jupiteriq.app.STOP", ACTION_STATE = "com.jupiteriq.app.STATE";
     /** When true (default), GPS and the wake lock run only while the scooter is connected or a ride is active. */
     public static final String PREF_GPS_WITH_SCOOTER = "gps_only_with_scooter";
+    /** When true (default), rides are detected and measured with the scooter's speedometer while it is connected. */
+    public static final String PREF_SCOOTER_SPEED = "ride_speed_from_scooter";
     private static final String CHANNEL = "ride-monitoring";
     private static final int NOTIFICATION_ID = 60;
     private static final long WATCHDOG_MS = 10_000L, RECOVERY_COOLDOWN_MS = 30_000L, BLE_STATIONARY_STOP_MS = 60_000L;
@@ -39,7 +41,7 @@ public final class RideMonitoringService extends Service implements LocationList
     private int gpsFixes, networkFixes, blePackets, rejectedPoints;
     private Location previous;
     private String bleState = "BLE: starting", gpsState = "GPS: acquiring";
-    private boolean shuttingDown, bleConnected, bleSeenDuringRide, bleStopScheduled;
+    private boolean shuttingDown, bleConnected, bleSeenDuringRide, bleStopScheduled, rideSpeedFromScooter;
     // The last ride ended by a stop; its totals stay in the fields above until the next ride starts.
     private Long lastEndedRideId;
     private String lastEndReason;
@@ -111,7 +113,7 @@ public final class RideMonitoringService extends Service implements LocationList
         locations = getSystemService(LocationManager.class);
         createChannel();
         startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.9.2-walk-guard heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        db.addDiagnostic(null, "SERVICE_CREATE", "app=0.9.3-scooter-speed heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         IntentFilter bluetooth = new IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(bluetoothReceiver, bluetooth, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(bluetoothReceiver, bluetooth);
         startSensors();
@@ -135,6 +137,9 @@ public final class RideMonitoringService extends Service implements LocationList
         db.addDiagnostic(null, "MONITORING_START", "fine_location=" + hasLocationPermission() + " gps_enabled=" + isGpsEnabled() + " battery=" + batteryPercent());
         publish(stateLabel());
     }
+
+    private boolean scooterSpeedPreferred() { return getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(PREF_SCOOTER_SPEED, true); }
+    private long scooterSpeedAge() { return nativeSpeedKmh == null ? Long.MAX_VALUE : System.currentTimeMillis() - nativeSpeedWall; }
 
     private boolean standbyEnabled() { return getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(PREF_GPS_WITH_SCOOTER, true); }
 
@@ -242,8 +247,10 @@ public final class RideMonitoringService extends Service implements LocationList
         lastValidLocationWall = now;
         currentSpeed = speed;
         boolean wasOff = scooterOff.isOff();
-        rideSpeed = scooterOff.rideSpeed(speed);
+        float gpsRideSpeed = scooterOff.rideSpeed(speed);
         if (wasOff && !scooterOff.isOff()) scooterOffCleared("vehicle_speed");
+        rideSpeedFromScooter = SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, nativeSpeedKmh, scooterSpeedAge());
+        rideSpeed = SpeedSource.rideSpeedMps(scooterSpeedPreferred(), bleConnected, nativeSpeedKmh, scooterSpeedAge(), gpsRideSpeed);
         if (fromGps) setGpsState("GPS: healthy"); else setGpsState("GPS: stale • network fallback");
 
         if (rideSpeed > RideDetector.STATIONARY_SPEED_MPS) {
@@ -269,7 +276,9 @@ public final class RideMonitoringService extends Service implements LocationList
                 rejectLocation("distance_gap dt_ms=" + dt + " step_m=" + step, step);
             } else {
                 double maxPlausible = Math.max(100.0, dt / 1000.0 * 55.0 + location.getAccuracy() + previous.getAccuracy());
-                boolean stationaryDrift = speed <= RideDetector.STATIONARY_SPEED_MPS && previous.hasSpeed()
+                // The speedometer reads 0 only while the wheels are still, so any GPS step then is drift.
+                boolean scooterStopped = rideSpeedFromScooter && speed == 0f;
+                boolean stationaryDrift = scooterStopped || speed <= RideDetector.STATIONARY_SPEED_MPS && previous.hasSpeed()
                         && previous.getSpeed() <= RideDetector.STATIONARY_SPEED_MPS
                         && step <= Math.max(location.getAccuracy(), previous.getAccuracy()) * 1.2;
                 if (step > maxPlausible) rejectLocation("implausible_jump dt_ms=" + dt + " step_m=" + step, step);
@@ -312,7 +321,7 @@ public final class RideMonitoringService extends Service implements LocationList
         rideNativeStartWall = rideNativeEndWall = recentOdometer ? nativeOdometerWall : 0;
         rideId = db.startRide(timestamp);
         if (recentOdometer) db.updateNativeDistance(rideId, rideNativeStartKm, rideNativeEndKm, "recording");
-        db.addDiagnostic(rideId, "RIDE_START", "reason=two_movement_samples battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " ble_packets=" + blePackets + " ble_connected=" + bleConnected + " odometer_km=" + rideNativeStartKm);
+        db.addDiagnostic(rideId, "RIDE_START", "reason=two_movement_samples battery=" + batteryPercent() + " gps_fixes=" + gpsFixes + " ble_packets=" + blePackets + " ble_connected=" + bleConnected + " odometer_km=" + rideNativeStartKm + " speed_source=" + (rideSpeedFromScooter ? "scooter" : "gps"));
         publish("Recording ride");
     }
 
@@ -400,7 +409,11 @@ public final class RideMonitoringService extends Service implements LocationList
     private void handleNative(byte[] data) {
         long now = System.currentTimeMillis();
         Integer speed = NativeTelemetry.speedKmh(data), range = NativeTelemetry.rangeKm(data);
-        if (speed != null) { nativeSpeedKmh = speed; nativeSpeedWall = now; }
+        if (speed != null) {
+            nativeSpeedKmh = speed; nativeSpeedWall = now;
+            // Frames arrive far more often than GPS fixes, so the ride's top speed is taken from every one.
+            if (rideId != null && SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, speed, 0)) maxSpeed = Math.max(maxSpeed, speed / 3.6f);
+        }
         if (range != null) { nativeRangeKm = range; nativeEconomyKmpl = NativeTelemetry.averageEconomyKmpl(data); }
         Double odometer = NativeTelemetry.odometerKm(data);
         if (odometer != null) {
@@ -466,7 +479,8 @@ public final class RideMonitoringService extends Service implements LocationList
                 .putExtra("duration_ms", duration).putExtra("moving_duration_ms", movingDurationMs)
                 .putExtra("max_speed_kmh", maxSpeed * 3.6f);
         long now = System.currentTimeMillis();
-        i.putExtra("native_speed_kmh", nativeSpeedKmh != null && now - nativeSpeedWall <= 3_000L ? nativeSpeedKmh : -1)
+        boolean scooterSpeed = SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, nativeSpeedKmh, scooterSpeedAge());
+        i.putExtra("native_speed_kmh", scooterSpeed ? nativeSpeedKmh : -1)
                 .putExtra("native_odometer_km", nativeOdometerKm == null ? -1f : nativeOdometerKm.floatValue())
                 .putExtra("native_odometer_wall_ms", nativeOdometerWall)
                 .putExtra("native_range_km", nativeRangeKm == null ? -1 : nativeRangeKm)

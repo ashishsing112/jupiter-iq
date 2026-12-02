@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "jupiter-iq": {
+      "command": "python3",
+      "args": ["tools/ride_data_server.py"]
+    }
+  }
+}

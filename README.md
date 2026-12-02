@@ -50,12 +50,30 @@ The app talks to the cluster's custom GATT service `5456534D-5647-5341-5342-454E
 
 Decoded fields: odometer (`5A 10` bytes 4–5 ÷ 10), speed (`5A 10` byte 2), average economy (`5A 19` byte 8) and range (`5A 19` byte 12). See the [protocol evidence register](docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) for how each was checked.
 
+## Ride data on the laptop
+
+`tools/ride_data_server.py` copies the app's database from the phone over adb, by USB or wireless debugging, and answers questions from that copy. It needs only Python 3, and never writes to the phone's data.
+
+- **MCP server for Claude:** `.mcp.json` registers it as `jupiter-iq` for Claude Code in this folder. Approve it once when a session starts. Its tools:
+  - `sync_from_phone` copies the newest data from the phone.
+  - `list_rides`, `get_ride` and `get_ride_track` (JSON, GeoJSON or GPX) give rides and their routes.
+  - `get_ride_speeds` compares GPS speed with the speedometer.
+  - `get_diagnostics` returns diagnostic events.
+  - `query_sql` runs read-only SQL.
+- **HTTP API:** `python3 tools/ride_data_server.py --http 8765` serves JSON on `http://127.0.0.1:8765`. It answers only on this laptop. Routes:
+  - `GET`: `/status`, `/rides`, `/rides/{id}`, `/rides/{id}/track?format=gpx`, `/rides/{id}/speeds`, `/diagnostics?ride_id=`
+  - `POST`: `/sync`, and `/sql` with a body of `{"sql": "..."}`
+- **Command line:** `python3 tools/ride_data_server.py sync` copies the database and prints a summary.
+
+The copy is kept at `outputs/phone/jupiter-iq-latest.db`. Until the first sync, answers come from the newest install backup.
+
 ## Repository layout
 
 ```
 app/              Android app module (Java, no runtime dependencies)
 docs/             Project context, protocol notes, changelogs, ride notes, release checksums
 scripts/          install.sh: back up the phone database and install the debug build
+tools/            ride_data_server.py: MCP server and localhost API over the phone's ride data
 legacy/v0.5/      Earlier v0.5 Bluetooth experiment app, kept for reference
 ```
 

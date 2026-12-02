@@ -13,3 +13,6 @@ local.properties
 *.db
 # Pre-git version snapshots; git history replaces them
 *.bak
+
+# Python bytecode from tools/
+__pycache__/

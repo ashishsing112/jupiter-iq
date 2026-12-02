@@ -12,6 +12,7 @@
  <application android:label="Jupiter IQ" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules">
  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  <activity android:name=".HistoryActivity" android:exported="false"/>
+ <activity android:name=".RideDetailActivity" android:exported="false"/>
  <activity android:name=".FuelActivity" android:exported="false"/>
  <activity android:name=".OdometerActivity" android:exported="false"/>
  <activity android:name=".BluetoothIntelligenceActivity" android:exported="false"/>

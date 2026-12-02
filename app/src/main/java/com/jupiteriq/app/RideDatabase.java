@@ -304,27 +304,58 @@ public final class RideDatabase extends SQLiteOpenHelper {
         }
     }
 
-    public synchronized List<String> rideSummaries() {
-        ArrayList<String> out = new ArrayList<>();
-        String sql = "SELECT start_ms,distance_m,duration_ms,moving_duration_ms,max_speed_mps,status,gps_coverage_percentage,COALESCE(termination_reason,'legacy'),data_quality_status,native_distance_km,native_distance_status FROM rides ORDER BY start_ms DESC";
-        try (Cursor c = getReadableDatabase().rawQuery(sql, null)) {
-            while (c.moveToNext()) {
-                String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(c.getLong(0)));
-                if ("legacy".equals(c.getString(8))) {
-                    out.add(String.format(Locale.ROOT, "%s\n%.2f km  •  session %d min  •  max %.1f km/h\nLegacy ride: moving time and GPS coverage were not measured",
-                            when, c.getDouble(1) / 1000.0, c.getLong(2) / 60000, c.getDouble(4) * 3.6));
-                } else {
-                    String coverage = c.isNull(6) ? "GPS coverage unavailable" : String.format(Locale.ROOT, "GPS %.0f%%", c.getDouble(6));
-                    String distance = c.isNull(9) ? String.format(Locale.ROOT, "%.2f km", c.getDouble(1) / 1000.0)
-                            : String.format(Locale.ROOT, "%.1f km scooter (GPS %.2f km)", c.getDouble(9), c.getDouble(1) / 1000.0);
-                    String scooter = "partial".equals(c.getString(10)) ? "  •  scooter data partial" : "";
-                    out.add(String.format(Locale.ROOT, "%s\n%s  •  moving %d min / session %d min  •  max %.1f km/h\n%s  •  %s  •  %s%s",
-                            when, distance, c.getLong(3) / 60000, c.getLong(2) / 60000,
-                            c.getDouble(4) * 3.6, coverage, c.getString(5), c.getString(7), scooter));
-                }
-            }
+    private static final String RIDE_RECORD_COLUMNS = "id,start_ms,COALESCE(end_ms,start_ms+duration_ms),duration_ms,moving_duration_ms,stationary_duration_ms,distance_m,max_speed_mps,native_distance_km,native_distance_status,native_start_odometer_km,native_end_odometer_km,gps_coverage_percentage,status,termination_reason,data_quality_status";
+
+    private static Double nullableDouble(Cursor c, int i) { return c.isNull(i) ? null : c.getDouble(i); }
+
+    private static RideRecord rideRecord(Cursor c) {
+        return new RideRecord(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5), c.getDouble(6) / 1000.0,
+                c.getDouble(7) * 3.6, nullableDouble(c, 8), c.getString(9), nullableDouble(c, 10), nullableDouble(c, 11), nullableDouble(c, 12),
+                c.getString(13), c.getString(14), c.getString(15));
+    }
+
+    /** All rides, newest first. */
+    public synchronized List<RideRecord> rideRecords() {
+        ArrayList<RideRecord> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT " + RIDE_RECORD_COLUMNS + " FROM rides ORDER BY start_ms DESC", null)) {
+            while (c.moveToNext()) out.add(rideRecord(c));
         }
         return out;
+    }
+
+    public synchronized RideRecord rideRecord(long id) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT " + RIDE_RECORD_COLUMNS + " FROM rides WHERE id=?", new String[]{Long.toString(id)})) {
+            return c.moveToFirst() ? rideRecord(c) : null;
+        }
+    }
+
+    /** The ride's accepted GPS points in order; rejected fixes were never stored. */
+    public synchronized RouteGeometry route(long rideId) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT timestamp_ms,latitude,longitude,COALESCE(speed_mps,0) FROM location_points WHERE ride_id=? ORDER BY timestamp_ms", new String[]{Long.toString(rideId)})) {
+            int n = c.getCount(); long[] t = new long[n]; double[] lat = new double[n], lon = new double[n]; float[] kmh = new float[n];
+            for (int i = 0; c.moveToNext(); i++) { t[i] = c.getLong(0); lat[i] = c.getDouble(1); lon[i] = c.getDouble(2); kmh[i] = c.getFloat(3) * 3.6f; }
+            return new RouteGeometry(t, lat, lon, kmh);
+        }
+    }
+
+    /** Speedometer readings ({@code 5A 10} byte 2) between two times, as the highest reading in each bucket. */
+    public synchronized SpeedSeries scooterSpeeds(long fromMs, long toMs, long bucketMs) {
+        String sql = "SELECT (timestamp_ms/?)*?,MAX(candidate_speed_kmh) FROM telemetry WHERE frame_type='5A10' AND candidate_speed_kmh IS NOT NULL AND timestamp_ms BETWEEN ? AND ? GROUP BY 1 ORDER BY 1";
+        try (Cursor c = getReadableDatabase().rawQuery(sql, new String[]{Long.toString(bucketMs), Long.toString(bucketMs), Long.toString(fromMs), Long.toString(toMs)})) {
+            int n = c.getCount(); long[] t = new long[n]; float[] v = new float[n];
+            for (int i = 0; c.moveToNext(); i++) { t[i] = c.getLong(0); v[i] = c.getFloat(1); }
+            return new SpeedSeries(t, v);
+        }
+    }
+
+    /** Fuel economy (km/l) and range (km) from the last {@code 5A 19} frame in the window, or null. */
+    public synchronized int[] economyAndRange(long fromMs, long toMs) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT hex FROM telemetry WHERE frame_type='5A19' AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms DESC LIMIT 1", new String[]{Long.toString(fromMs), Long.toString(toMs)})) {
+            if (!c.moveToFirst()) return null;
+            byte[] frame = HistoricalCaptureImporter.decodeHex(c.getString(0));
+            Integer economy = NativeTelemetry.averageEconomyKmpl(frame), range = NativeTelemetry.rangeKm(frame);
+            return economy == null || range == null ? null : new int[]{economy, range};
+        }
     }
 
     public synchronized List<String> odometerSummaries() {

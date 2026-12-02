@@ -12,7 +12,8 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 |---|---|
 | Automatic ride start/stop (GPS + Bluetooth link) | Implemented, road validation ongoing |
 | Background foreground service with GPS watchdog | Implemented |
-| Ride history, distance, duration, max speed | Implemented |
+| Ride history with day, week and month totals | Implemented (v0.10.0) |
+| Route map coloured by speed, and speedometer vs GPS chart, per ride | Implemented (v0.10.0), offline with no map tiles |
 | Fuel records and Trip A distance checks | Implemented |
 | JSON export of all data | Implemented |
 | Raw Bluetooth capture and frame statistics | Implemented (v0.7) |

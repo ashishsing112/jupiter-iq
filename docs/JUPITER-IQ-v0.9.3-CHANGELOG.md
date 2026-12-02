@@ -32,4 +32,4 @@ Rides were detected and measured from GPS speed even while the scooter sent its 
 
 - 41/41 JVM tests pass. Android lint: 0 errors, 14 warnings (all hard-coded UI text).
 - Installed by USB on 1 December 2026 over v0.9.2. The toggle switched both ways and saved its setting, and was left on the scooter speedometer. The ride metrics row is visible again. Backup: `outputs/backups/jupiter-iq-20261201-164010.db` (laptop only).
-- Not yet road-tested.
+- Road-tested on rides 15 (1 Dec, 4.2 km) and 16 (2 Dec, 3.7 km). Both started on the speedometer (`speed_source=scooter`). Top speed matched the speedometer maximum (73 and 54 km/h). Walking after switch-off was excluded (57 m and 84 m), and the scooter odometer covered both rides completely.

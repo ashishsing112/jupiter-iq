@@ -4,15 +4,19 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 # **Jupiter IQ — Master Project Context**
 
-**Last updated:** 1 December 2026\
-**Installed version:** `0.9.3-scooter-speed`\
-**Version code:** 23 (database schema 7)\
+**Last updated:** 2 December 2026\
+**Built version:** `0.10.0-history` (installed: `0.9.3-scooter-speed`)\
+**Version code:** 24 (database schema 7)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — auto-reconnect proven, scooter auto-start installed (v0.9.1, 1 December 2026)**
+## **Latest update — ride history and route maps (v0.10.0, 2 December 2026)**
+
+v0.9.3 was road-tested on rides 15 and 16: both started on the speedometer, and walking after switch-off was excluded. v0.10.0 starts Phase C. Ride history shows totals for today, this week, this month and all time, and a route thumbnail for each ride. A new ride screen has an offline route map coloured by speed, ride numbers, and a speedometer-vs-GPS speed chart. The map uses no tiles and leaves recording gaps blank. See [JUPITER-IQ-v0.10.0-CHANGELOG.md](JUPITER-IQ-v0.10.0-CHANGELOG.md). Every Bluetooth drop since 30 November follows an 8-second burst of about 190 frames/s at 0 km/h; whether this marks switching off is unresolved. Ride data can be read on the laptop with `tools/ride_data_server.py` (MCP server and localhost API, from adb or an app export).
+
+## **Earlier update — auto-reconnect proven, scooter auto-start installed (v0.9.1, 1 December 2026)**
 
 Rides 13 (25.6 km) and 14 (22.3 km) on 1 December had scooter odometer coverage for the whole trip and matched GPS within 0.1 km. A mid-ride Bluetooth drop reconnected in 3 s with the screen off (v0.8.1). v0.9.1 counts a ride as fully covered when no more than 0.2 km of GPS track falls outside the scooter readings. It also installs v0.9.0's scooter auto-start, so monitoring can stay on all day. See [JUPITER-IQ-v0.9.1-CHANGELOG.md](JUPITER-IQ-v0.9.1-CHANGELOG.md). v0.9.2 stops walking after switching the scooter off from extending or restarting a ride. See [JUPITER-IQ-v0.9.2-CHANGELOG.md](JUPITER-IQ-v0.9.2-CHANGELOG.md). v0.9.3 detects and measures rides with the scooter's speedometer by default, with a dashboard toggle for GPS. See [JUPITER-IQ-v0.9.3-CHANGELOG.md](JUPITER-IQ-v0.9.3-CHANGELOG.md).
 

@@ -95,6 +95,27 @@ class RideDataServerTest(unittest.TestCase):
         with self.assertRaises(LookupError):
             server.get_ride(999)
 
+    def test_app_export_loads_as_database(self):
+        db = sqlite3.connect(self.db)
+        db.row_factory = sqlite3.Row
+        export = {"format": "jupiter-iq-export", "version": "test", "database_schema": 7}
+        for table in ("rides", "location_points", "telemetry", "diagnostic_events", "fuel_records"):
+            export[table] = [dict(r) for r in db.execute(f"SELECT * FROM {table}")]
+        db.close()
+        path = os.path.join(self.dir.name, "jupiter-iq-export-1.json")
+        with open(path, "w") as f:
+            json.dump(export, f)
+        cache = os.path.join(self.dir.name, "cache.db")
+        saved = server.CACHE_DB, server.CACHE_SOURCE, os.environ.pop("JIQ_DB")
+        server.CACHE_DB, server.CACHE_SOURCE = cache, cache + ".source"
+        try:
+            status = server.import_export(path)
+            self.assertEqual("export jupiter-iq-export-1.json (app test)", status["source"])
+            self.assertEqual(7, status["schema_version"])
+            self.assertEqual(1292.7, server.get_ride(14)["scooter"]["odometer_last_km"])
+        finally:
+            server.CACHE_DB, server.CACHE_SOURCE, os.environ["JIQ_DB"] = saved
+
     def test_mcp_handshake_and_tool_call(self):
         requests = [
             {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},

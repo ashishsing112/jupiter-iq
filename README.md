@@ -56,13 +56,15 @@ Decoded fields: odometer (`5A 10` bytes 4–5 ÷ 10), speed (`5A 10` byte 2), av
 
 - **MCP server for Claude:** `.mcp.json` registers it as `jupiter-iq` for Claude Code in this folder. Approve it once when a session starts. Its tools:
   - `sync_from_phone` copies the newest data from the phone.
+  - `import_export` loads an app export instead.
   - `list_rides`, `get_ride` and `get_ride_track` (JSON, GeoJSON or GPX) give rides and their routes.
   - `get_ride_speeds` compares GPS speed with the speedometer.
   - `get_diagnostics` returns diagnostic events.
   - `query_sql` runs read-only SQL.
 - **HTTP API:** `python3 tools/ride_data_server.py --http 8765` serves JSON on `http://127.0.0.1:8765`. It answers only on this laptop. Routes:
   - `GET`: `/status`, `/rides`, `/rides/{id}`, `/rides/{id}/track?format=gpx`, `/rides/{id}/speeds`, `/diagnostics?ride_id=`
-  - `POST`: `/sync`, and `/sql` with a body of `{"sql": "..."}`
+  - `POST`: `/sync`, `/import`, and `/sql` with a body of `{"sql": "..."}`
+- **Without adb:** export from the app and put the file in `~/Downloads`. Then `import_export` (or `python3 tools/ride_data_server.py import`) loads the newest `jupiter-iq-export-*.json`.
 - **Command line:** `python3 tools/ride_data_server.py sync` copies the database and prints a summary.
 
 The copy is kept at `outputs/phone/jupiter-iq-latest.db`. Until the first sync, answers come from the newest install backup.

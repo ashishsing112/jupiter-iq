@@ -3,11 +3,13 @@
 
 The app keeps everything in its own SQLite database on the phone. This server copies that database
 over adb (USB or wireless debugging) into outputs/phone/ and answers questions from the copy, so it
-works while the phone is away and never writes to the phone's data.
+works while the phone is away and never writes to the phone's data. It can also load the JSON export the
+app shares (Settings > Export), for when adb is not available.
 
     python3 tools/ride_data_server.py              MCP server on stdin/stdout (Claude Code, Claude Desktop)
     python3 tools/ride_data_server.py --http 8765  JSON API on http://127.0.0.1:8765
     python3 tools/ride_data_server.py sync         copy the phone's database now and exit
+    python3 tools/ride_data_server.py import [f]   load an app export (default: newest in ~/Downloads) and exit
 
 Standard library only. JIQ_DB points at a different database file; JIQ_ADB_SERIAL picks a phone.
 """
@@ -28,6 +30,8 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_DB = os.path.join(ROOT, "outputs", "phone", "jupiter-iq-latest.db")
+CACHE_SOURCE = CACHE_DB + ".source"
+EXPORT_GLOB = os.path.expanduser("~/Downloads/jupiter-iq-export-*.json")
 BACKUP_GLOB = os.path.join(ROOT, "outputs", "backups", "jupiter-iq-*.db")
 PACKAGE = "com.jupiteriq.app"
 PHONE_TMP = "/data/local/tmp/jupiter-iq-mcp"
@@ -130,13 +134,29 @@ def data_status():
         schema = db.execute("PRAGMA user_version").fetchone()[0]
     return {
         "database": os.path.relpath(path, ROOT),
-        "source": "phone copy" if path == CACHE_DB else ("JIQ_DB" if os.environ.get("JIQ_DB") else "install backup"),
+        "source": cache_source() if path == CACHE_DB else ("JIQ_DB" if os.environ.get("JIQ_DB") else "install backup"),
         "copied_at": local_time(os.path.getmtime(path) * 1000),
         "schema_version": schema,
         "row_counts": counts,
         "latest_ride": ride_summary(latest) if latest else None,
-        "note": "Answers come from this copy. Run sync_from_phone for rides recorded since it was copied.",
+        "note": "Answers come from this copy. Run sync_from_phone (or import_export) for rides recorded since.",
     }
+
+
+def cache_source():
+    try:
+        with open(CACHE_SOURCE) as f:
+            return f.read().strip()
+    except OSError:
+        return "phone copy"
+
+
+def replace_cache(new_db, source):
+    os.makedirs(os.path.dirname(CACHE_DB), exist_ok=True)
+    shutil.copyfile(new_db, CACHE_DB + ".tmp")
+    os.replace(CACHE_DB + ".tmp", CACHE_DB)
+    with open(CACHE_SOURCE, "w") as f:
+        f.write(source + "\n")
 
 
 def list_rides(limit=20, since=None):
@@ -354,14 +374,47 @@ def sync_from_phone():
             check = db.execute("PRAGMA quick_check").fetchone()[0]
         if check != "ok":
             raise RuntimeError(f"The copied database failed its integrity check ({check}); the last copy was kept.")
-        os.makedirs(os.path.dirname(CACHE_DB), exist_ok=True)
-        shutil.copyfile(main, CACHE_DB + ".tmp")
-        os.replace(CACHE_DB + ".tmp", CACHE_DB)
+        replace_cache(main, f"phone {serial}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     status = data_status()
     status["phone"] = serial
     return status
+
+
+# ---------------------------------------------------------------- loading an app export
+
+def import_export(path=None):
+    """Rebuild the copy from the app's JSON export, which holds every table except raw packet blobs."""
+    if not path:
+        exports = sorted(glob.glob(EXPORT_GLOB), key=os.path.getmtime)
+        if not exports:
+            raise LookupError(f"No app export found matching {EXPORT_GLOB}.")
+        path = exports[-1]
+    path = os.path.expanduser(path)
+    with open(path) as f:
+        data = json.load(f)
+    if data.get("format") != "jupiter-iq-export":
+        raise ValueError(f"{path} is not a Jupiter IQ export.")
+    work = tempfile.mkdtemp(prefix="jiq-import-")
+    try:
+        new_db = os.path.join(work, "export.db")
+        with sqlite3.connect(new_db) as db:
+            for table, rows in data.items():
+                if not isinstance(rows, list) or not table.replace("_", "").isalnum():
+                    continue
+                cols = list(dict.fromkeys(k for row in rows for k in row)) or ["id"]
+                db.execute(f"CREATE TABLE {table} ({', '.join(cols)})")
+                db.executemany(f"INSERT INTO {table} VALUES ({', '.join('?' * len(cols))})",
+                               ([row.get(c) for c in cols] for row in rows))
+            db.execute("CREATE INDEX points_ride ON location_points(ride_id)")
+            db.execute("CREATE INDEX telemetry_time ON telemetry(timestamp_ms)")
+            db.execute("CREATE INDEX events_ride ON diagnostic_events(ride_id)")
+            db.execute(f"PRAGMA user_version = {int(data.get('database_schema') or 0)}")
+        replace_cache(new_db, f"export {os.path.basename(path)} (app {data.get('version')})")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return data_status()
 
 
 # ---------------------------------------------------------------- tool catalogue
@@ -374,6 +427,9 @@ RIDE_ID = {"type": "integer", "description": "Ride id from list_rides"}
 TOOLS = {
     "sync_from_phone": (sync_from_phone, "Copy the app's database from the phone over adb (USB or wireless "
                         "debugging) so later answers include the newest rides. Takes up to a minute.", schema()),
+    "import_export": (import_export, "Load a JSON export shared from the app instead of using adb. Without a path "
+                      "it uses the newest jupiter-iq-export-*.json in ~/Downloads.",
+                      schema({"path": {"type": "string", "description": "Export file on this laptop"}})),
     "data_status": (data_status, "Which database copy answers come from, when it was copied, row counts and the "
                     "latest ride.", schema()),
     "list_rides": (list_rides, "Rides newest first: times, GPS and scooter-odometer distance, durations, speeds, "
@@ -454,7 +510,7 @@ def serve_mcp():
 # ---------------------------------------------------------------- HTTP API (localhost only)
 
 class Api(BaseHTTPRequestHandler):
-    """GET /status /rides /rides/{id} /rides/{id}/track /rides/{id}/speeds /diagnostics; POST /sync /sql."""
+    """GET /status /rides /rides/{id} /rides/{id}/track /rides/{id}/speeds /diagnostics; POST /sync /import /sql."""
 
     def route(self, method):
         url = urlparse(self.path)
@@ -464,6 +520,8 @@ class Api(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
             if parts == ["sync"]:
                 return sync_from_phone()
+            if parts == ["import"]:
+                return import_export(body.get("path"))
             if parts == ["sql"]:
                 return query_sql(body["sql"], body.get("limit", 200))
         elif parts in (["status"], []):
@@ -515,6 +573,11 @@ def main(argv):
             print(json.dumps(sync_from_phone(), indent=1, default=str))
         except (RuntimeError, LookupError) as e:
             sys.exit(f"Sync failed: {e}")
+    elif argv[:1] == ["import"]:
+        try:
+            print(json.dumps(import_export(argv[1] if len(argv) > 1 else None), indent=1, default=str))
+        except (OSError, ValueError, LookupError) as e:
+            sys.exit(f"Import failed: {e}")
     elif argv[:1] == ["--http"]:
         port = int(argv[1]) if len(argv) > 1 else 8765
         print(f"Jupiter IQ ride API on http://127.0.0.1:{port} (database: {database_path()})", file=sys.stderr)

@@ -8,11 +8,14 @@ import java.util.*;
 
 public final class RideDatabase extends SQLiteOpenHelper {
     private static final String NAME = "jupiter_iq.db";
-    private static final int VERSION = 7;
+    static final int SCHEMA_VERSION = 7;
     // Dashboard photograph observed at approximately 17:47 IST on 28 Nov 2026.
     private static final long KNOWN_CALIBRATION_END_MS = 1_795_868_279_000L;
 
-    public RideDatabase(Context context) { super(context, NAME, null, VERSION); }
+    public RideDatabase(Context context) { super(context, NAME, null, SCHEMA_VERSION); }
+
+    /** Opens another copy of the database, such as a backup being restored, upgrading it to the current schema. */
+    RideDatabase(Context context, String absolutePath) { super(context, absolutePath, null, SCHEMA_VERSION); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE rides(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,end_ms INTEGER,distance_m REAL NOT NULL DEFAULT 0,duration_ms INTEGER NOT NULL DEFAULT 0,max_speed_mps REAL NOT NULL DEFAULT 0,avg_speed_mps REAL NOT NULL DEFAULT 0,status TEXT NOT NULL,session_closed_ms INTEGER,estimated_end_ms INTEGER,last_valid_gps_ms INTEGER,moving_duration_ms INTEGER NOT NULL DEFAULT 0,stationary_duration_ms INTEGER NOT NULL DEFAULT 0,gps_unavailable_duration_ms INTEGER NOT NULL DEFAULT 0,termination_reason TEXT,termination_confidence TEXT,gps_coverage_percentage REAL,data_quality_status TEXT NOT NULL DEFAULT 'unknown',rejected_points INTEGER NOT NULL DEFAULT 0,rejected_distance_m REAL NOT NULL DEFAULT 0,"

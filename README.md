@@ -16,6 +16,7 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Route map coloured by speed, and speedometer vs GPS chart, per ride | Implemented (v0.10.0), offline with no map tiles |
 | Fuel records and Trip A distance checks | Implemented |
 | JSON export of all data | Implemented |
+| Backup and restore of all data inside the app | Implemented (v0.11.0) |
 | Raw Bluetooth capture and frame statistics | Implemented (v0.7) |
 | Opt-in TVS phone-status heartbeat | Implemented, road-tested 30 Nov 2026 (v0.7.1) |
 | Scooter odometer, speed, range and fuel economy | Implemented (v0.8.0); odometer, range and economy verified against the dashboard |
@@ -39,6 +40,20 @@ scripts/install.sh --build
 ```
 
 The script backs up the app's existing database to `outputs/backups/` and then updates in place, keeping ride data.
+
+### Signing key
+
+Every build, debug and release, is signed with one permanent key at `~/.config/jupiter-iq/signing.keystore` (override with `-Pjiq.keystore=path` or `JIQ_KEYSTORE`). It began as this laptop's Android debug key, so its passwords are the debug defaults, and it carries the certificate the phone's app was first installed with:
+
+```
+SHA-256 c3:0a:8b:1b:c1:6b:b5:4c:2f:bc:f6:03:66:f3:f1:20:6a:bf:d1:b7:25:9f:2a:b9:e1:e2:fa:d1:15:03:83:4a
+```
+
+**Keep a copy of the keystore off this laptop.** Android installs an update only if it is signed with the same key, so without this file no build can update the app: the only way forward would be uninstalling, which deletes its data. The build stops with an error if the key is missing, and `scripts/install.sh` refuses any APK not signed with this certificate. On a new laptop, put the file back at the path above before building.
+
+### Backup and restore
+
+On the dashboard, **Back up data** saves the whole database as one `.db` file wherever you choose (Downloads, a cloud drive). **Restore backup** replaces everything on the phone with a chosen backup after showing what each side holds; monitoring must be off. The file is checked first (that it is a Jupiter IQ database, undamaged and not from a newer app version), older backups are upgraded to the current schema, and the replacement happens in one transaction. A copy of the data from before the last restore is kept inside the app. Backups are ordinary SQLite files, so `tools/ride_data_server.py` can read them with `JIQ_DB=path`.
 
 ## Bluetooth
 
@@ -84,7 +99,7 @@ Key documents:
 
 - [Master project context](docs/JUPITER-IQ-MASTER-CONTEXT.md): full history, findings, roadmap and development rules
 - [BLE protocol evidence](docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) and [capture architecture](docs/JUPITER-IQ-BLE-CAPTURE-ARCHITECTURE.md)
-- [v0.8.0 changelog](docs/JUPITER-IQ-v0.8.0-CHANGELOG.md) (earlier changelogs are in `docs/`)
+- [v0.11.0 changelog](docs/JUPITER-IQ-v0.11.0-CHANGELOG.md) (earlier changelogs are in `docs/`)
 
 APKs, phone databases and photos are deliberately not committed.
 

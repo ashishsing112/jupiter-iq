@@ -21,6 +21,21 @@ if command -v adb >/dev/null 2>&1; then ADB="$(command -v adb)"; else ADB="$SDK/
 if [[ ! -x "$ADB" ]]; then echo "Android Platform Tools (adb) were not found." >&2; exit 1; fi
 if [[ ! -f "$APK" ]]; then echo "APK not found: $APK (run with --build first)" >&2; exit 1; fi
 
+# The phone's app only accepts updates signed with the permanent key. Check before touching the phone, because the
+# only way past a signature mismatch is uninstalling, which deletes every ride.
+EXPECTED_CERT="c30a8b1bc16bb54c2fbcf60366f3f1206abfd1b7259f2ab9e1e2fad11503834a"
+APKSIGNER="$(ls -d "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+if [[ -x "$APKSIGNER" ]]; then
+  CERT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print $2}')"
+  if [[ "$CERT" != "$EXPECTED_CERT" ]]; then
+    echo "This APK is not signed with the Jupiter IQ key (got ${CERT:-no signature}). Not installing." >&2
+    echo "Do not uninstall the app to get past this: that deletes its data. Restore the signing key and rebuild." >&2
+    exit 1
+  fi
+else
+  echo "apksigner not found; skipping the signing key check." >&2
+fi
+
 mapfile -t DEVICES < <("$ADB" devices | awk 'NR>1 && $2=="device" {print $1}')
 if [[ ${#DEVICES[@]} -ne 1 ]]; then echo "Connect and unlock exactly one USB-debugging phone, then run this again." >&2; "$ADB" devices; exit 1; fi
 SERIAL="${DEVICES[0]}"

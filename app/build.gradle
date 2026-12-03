@@ -1,8 +1,28 @@
 plugins { id 'com.android.application' version '8.7.3' }
+
+// Every build is signed with one permanent key so updates always install over the existing app and keep its data.
+// The key lives outside the repository; back it up off this laptop. Override the path with -Pjiq.keystore=... or
+// JIQ_KEYSTORE. Its passwords are the Android debug defaults because it began as this laptop's debug key.
+def signingKey = file(findProperty('jiq.keystore') ?: System.getenv('JIQ_KEYSTORE') ?: "${System.getProperty('user.home')}/.config/jupiter-iq/signing.keystore")
+
 android {
  namespace 'com.jupiteriq.app'
  compileSdk 35
- defaultConfig { applicationId 'com.jupiteriq.app'; minSdk 31; targetSdk 35; versionCode 24; versionName '0.10.0-history' }
+ defaultConfig { applicationId 'com.jupiteriq.app'; minSdk 31; targetSdk 35; versionCode 25; versionName '0.11.0-backup' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ signingConfigs {
+  jupiter { storeFile signingKey; storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' }
+ }
+ buildTypes {
+  debug { signingConfig signingConfigs.jupiter }
+  release { signingConfig signingConfigs.jupiter; minifyEnabled false }
+ }
 }
+
+// Without the key a build would be signed differently and could not update the phone's app without wiping it.
+gradle.taskGraph.whenReady { graph ->
+ if (!signingKey.exists() && graph.allTasks.any { it.name.startsWith('package') })
+  throw new GradleException("Signing key not found at ${signingKey}. Restore it from your backup (see README, 'Signing key').")
+}
+
 dependencies { testImplementation 'junit:junit:4.13.2' }

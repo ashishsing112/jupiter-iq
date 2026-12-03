@@ -4,15 +4,19 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 # **Jupiter IQ — Master Project Context**
 
-**Last updated:** 2 December 2026\
-**Built version:** `0.10.0-history` (installed 3 December 2026)\
-**Version code:** 24 (database schema 7)\
+**Last updated:** 3 December 2026\
+**Built version:** `0.11.0-backup` (installed 3 December 2026)\
+**Version code:** 25 (database schema 7)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — ride history and route maps (v0.10.0, installed 3 December 2026)**
+## **Latest update — backup, restore and a permanent signing key (v0.11.0, 3 December 2026)**
+
+v0.10.0 was installed on 3 December and checked on the phone against ride 17 (3.6 km by odometer, 3.62 km GPS). v0.11.0 starts Phase E. The dashboard can now back up the whole database to a file and restore from one, with checks, an upgrade of older backups, a single transaction and a safety copy. Tested on the phone: the backup matched the live data in all 14 tables, and restoring it left every row identical. The app's existing signing key was kept rather than replaced, so no uninstall was needed. It is copied to `~/.config/jupiter-iq/signing.keystore` and used for every build, the build fails without it, and `scripts/install.sh` checks the certificate (SHA-256 `c30a8b1b…503834a`). The keystore must be backed up off the laptop. Standby auto-start remains untested: ride 17, like rides 14–16, began with monitoring turned on by hand while the scooter was already running. See [JUPITER-IQ-v0.11.0-CHANGELOG.md](JUPITER-IQ-v0.11.0-CHANGELOG.md).
+
+## **Earlier update — ride history and route maps (v0.10.0, installed 3 December 2026)**
 
 v0.9.3 was road-tested on rides 15 and 16: both started on the speedometer, and walking after switch-off was excluded. v0.10.0 starts Phase C. Ride history shows totals for today, this week, this month and all time, and a route thumbnail for each ride. A new ride screen has an offline route map coloured by speed, ride numbers, and a speedometer-vs-GPS speed chart. The map uses no tiles and leaves recording gaps blank. See [JUPITER-IQ-v0.10.0-CHANGELOG.md](JUPITER-IQ-v0.10.0-CHANGELOG.md). Every Bluetooth drop since 30 November follows an 8-second burst of about 190 frames/s at 0 km/h; whether this marks switching off is unresolved. Ride data can be read on the laptop with `tools/ride_data_server.py` (MCP server and localhost API, from adb or an app export).
 

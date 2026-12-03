@@ -23,6 +23,7 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Ride distance from the scooter odometer, beside GPS | Implemented (v0.8.0) |
 | Fuel mileage (full tank to full tank), cost per km, odometer filled in from the scooter | Implemented (v0.12.0) |
 | Ride-focused dashboard with plain-word status and fix-it warnings; settings and tools under More | Implemented (v0.13.0) |
+| Choosing another scooter from a Bluetooth scan | Implemented (v0.14.0); decoding checked on the original scooter only |
 | Navigation, cluster turn-by-turn | Planned |
 
 ## Build
@@ -68,6 +69,7 @@ The app talks to the cluster's custom GATT service `5456534D-5647-5341-5342-454E
 - **Default:** observation only. The only write is the standard notification subscription (CCCD).
 - **Optional status heartbeat:** under *Bluetooth intelligence*, the app can send the 20-byte `5B 4A` phone-status packet once a second. It carries time, date and the overspeed alert limit, laid out the way TVS Connect builds it. The scooter streams telemetry only after receiving it. It is off by default.
 - Every Bluetooth payload the app can see, incoming and outgoing, is stored raw before any decoding.
+- **Which scooter:** monitoring looks for one Bluetooth address, the original scooter's `9A:3E:C9:64:E0:58` unless another is chosen under *More → Choose scooter*. That screen scans for 15 seconds with monitoring off, lists likely scooters first (TVS service advertised, or a TVS/Jupiter/Ntorq name), and saves the tapped one; *Switch back* returns to the previous address. All scooters share one ride and fuel history, and the decoding below has only been checked on the original scooter.
 - No odometer, calibration, firmware, diagnostic or vehicle-control commands are implemented.
 
 Decoded fields: odometer (`5A 10` bytes 4–5 ÷ 10), speed (`5A 10` byte 2), average economy (`5A 19` byte 8) and range (`5A 19` byte 12). See the [protocol evidence register](docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) for how each was checked.

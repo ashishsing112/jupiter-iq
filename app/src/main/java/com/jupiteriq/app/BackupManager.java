@@ -26,7 +26,7 @@ final class BackupManager {
     static final Map<String, List<String>> SETTINGS = new LinkedHashMap<>();
     static {
         SETTINGS.put("jupiter", Arrays.asList(BleManager.PREF_STATUS_HEARTBEAT, BleManager.PREF_OVERSPEED_KMH,
-                RideMonitoringService.PREF_GPS_WITH_SCOOTER, RideMonitoringService.PREF_SCOOTER_SPEED, "scooter_address"));
+                RideMonitoringService.PREF_GPS_WITH_SCOOTER, RideMonitoringService.PREF_SCOOTER_SPEED, BleManager.PREF_SCOOTER_ADDRESS));
         SETTINGS.put(OdometerActivity.PREFS, Arrays.asList(OdometerActivity.ACTIVE_ID, OdometerActivity.START_KM));
     }
 

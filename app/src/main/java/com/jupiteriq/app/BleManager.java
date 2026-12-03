@@ -29,11 +29,12 @@ public final class BleManager {
         void onRawPacket(RawBlePacket packet);
     }
 
-    private static final UUID SERVICE = UUID.fromString("5456534D-5647-5341-5342-454E544F5251");
+    static final UUID SERVICE = UUID.fromString("5456534D-5647-5341-5342-454E544F5251");
     private static final UUID RX = UUID.fromString("00005354-0000-1000-8000-00805f9b34fb");
     private static final UUID TX = UUID.fromString("00005352-0000-1000-8000-00805f9b34fb");
     private static final UUID CCC = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
-    private static final String DEFAULT_ADDRESS = "9A:3E:C9:64:E0:58";
+    /** The scooter this app was built against; another one is chosen on the scooter screen in More. */
+    static final String DEFAULT_ADDRESS = "9A:3E:C9:64:E0:58", PREF_SCOOTER_ADDRESS = "scooter_address";
     public static final String PREF_STATUS_HEARTBEAT = "status_heartbeat_enabled", PREF_OVERSPEED_KMH = "overspeed_limit_kmh";
     // v0.5 cadence: passive baseline, then one write per second paced by the write callback.
     private static final long HEARTBEAT_BASELINE_MS = 10_000L, HEARTBEAT_INTERVAL_MS = 1_000L,
@@ -79,7 +80,7 @@ public final class BleManager {
     }
 
     private SharedPreferences prefs() { return context.getSharedPreferences("jupiter", Context.MODE_PRIVATE); }
-    private String target() { return prefs().getString("scooter_address", DEFAULT_ADDRESS); }
+    private String target() { return prefs().getString(PREF_SCOOTER_ADDRESS, DEFAULT_ADDRESS); }
     private boolean heartbeatEnabled() { return prefs().getBoolean(PREF_STATUS_HEARTBEAT, false); }
     private boolean screenOn() { PowerManager p = context.getSystemService(PowerManager.class); return p != null && p.isInteractive(); }
 

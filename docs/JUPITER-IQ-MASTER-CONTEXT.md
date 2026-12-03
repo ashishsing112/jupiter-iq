@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 3 December 2026\
-**Built version:** `0.13.0-dashboard` (installed 3 December 2026)\
-**Version code:** 28 (database schema 8)\
+**Built version:** `0.14.0-scooter-picker` (installed 3 December 2026)\
+**Version code:** 29 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — ride-focused dashboard (v0.13.0, installed 3 December 2026)**
+## **Latest update — scooter picker (v0.14.0, installed 3 December 2026)**
+
+Monitoring no longer has to look for the built-in address `9A:3E:C9:64:E0:58`. More → Choose scooter scans for 15 seconds with monitoring off, lists likely scooters first (TVS service advertised, or a TVS/Jupiter/Ntorq/SmartXonnect name), and saves the tapped device as the scooter; Switch back returns to the previous one. All scooters share one history, and the decoding has only been checked on the original scooter. The phone's Bluetooth log shows the original scooter advertises as `TVSNT0GES5291` (once `TVSHD0GES5291`) and is not paired: the app connects without pairing. Scanning and listing were checked on the phone; seeing the scooter in the list was not, because it was out of range. See [JUPITER-IQ-v0.14.0-CHANGELOG.md](JUPITER-IQ-v0.14.0-CHANGELOG.md).
+
+## **Earlier update — ride-focused dashboard (v0.13.0, installed 3 December 2026)**
 
 The dashboard now shows status in plain words ("Waiting for movement", "Looking for the scooter • GPS good"), warnings only when something needs fixing (Bluetooth off, battery restrictions, status heartbeat off, no backup in two weeks), a ride card with speed and the scooter's last-seen odometer, range and economy, and today and this week's totals with the last ride. Settings, backup and restore, export and the research tools moved to a new More screen. The version is now read from `build.gradle` at runtime everywhere. Phase C is complete apart from navigation. Checked on the phone with monitoring off and briefly on; the dashboard during a ride has not been seen yet. See [JUPITER-IQ-v0.13.0-CHANGELOG.md](JUPITER-IQ-v0.13.0-CHANGELOG.md).
 

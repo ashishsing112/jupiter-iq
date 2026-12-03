@@ -17,6 +17,7 @@
  <activity android:name=".MoreActivity" android:exported="false"/>
  <activity android:name=".OdometerActivity" android:exported="false"/>
  <activity android:name=".BluetoothIntelligenceActivity" android:exported="false"/>
+ <activity android:name=".ScooterPickerActivity" android:exported="false"/>
  <service android:name=".RideMonitoringService" android:exported="false" android:foregroundServiceType="location"/>
  </application>
 </manifest>

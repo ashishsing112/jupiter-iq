@@ -37,6 +37,7 @@ public class MoreActivity extends Activity {
         root.addView(button("Battery and background settings", this::openBatterySettings));
 
         root.addView(caption("SCOOTER AND DIAGNOSTICS"));
+        root.addView(button("Choose scooter", () -> startActivity(new Intent(this, ScooterPickerActivity.class))));
         root.addView(button("Bluetooth intelligence and status heartbeat", () -> startActivity(new Intent(this, BluetoothIntelligenceActivity.class))));
         root.addView(button("Trip A distance check", () -> startActivity(new Intent(this, OdometerActivity.class))));
 

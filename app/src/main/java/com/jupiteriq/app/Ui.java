@@ -6,13 +6,26 @@ import android.text.style.ForegroundColorSpan;
 import android.view.*;
 import android.widget.*;
 
-/** Small view helpers shared by the history screens. */
+/** Small view helpers shared by the app's screens. */
 final class Ui {
     static final int SECONDARY = 0xFF9AA5B1;
 
     private Ui() {}
 
     static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
+
+    /** The installed version name from build.gradle, such as "0.13.0-dashboard", so no other file repeats it. */
+    static String version(Context c) {
+        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { return "unknown"; }
+    }
+
+    /** A softly lighter rounded panel behind a group of views. */
+    static void card(View v) {
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0x14FFFFFF); bg.setCornerRadius(dp(v.getContext(), 12));
+        v.setBackground(bg);
+        int pad = dp(v.getContext(), 14); v.setPadding(pad, dp(v.getContext(), 8), pad, dp(v.getContext(), 8));
+    }
 
     static TextView text(Context c, CharSequence s, float sp, int colour) {
         TextView t = new TextView(c); t.setText(s); t.setTextSize(sp); if (colour != 0) t.setTextColor(colour); return t;

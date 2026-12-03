@@ -58,7 +58,7 @@ public class FuelActivity extends Activity {
         prefilledOdometer = String.format(Locale.ROOT, "%.1f", latest[0]);
         odometer.setText(prefilledOdometer);
         long at = (long) latest[1];
-        odometerHint.setText("From the scooter, " + RideHistory.dayLabel(at, System.currentTimeMillis(), zone).toLowerCase(Locale.ROOT) + " at "
+        odometerHint.setText("From the scooter, " + RideHistory.dayInSentence(at, System.currentTimeMillis(), zone) + " at "
                 + RideHistory.clock(at, zone) + ". Change it if you have ridden since without the app.");
     }
 

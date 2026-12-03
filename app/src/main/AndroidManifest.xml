@@ -14,6 +14,7 @@
  <activity android:name=".HistoryActivity" android:exported="false"/>
  <activity android:name=".RideDetailActivity" android:exported="false"/>
  <activity android:name=".FuelActivity" android:exported="false"/>
+ <activity android:name=".MoreActivity" android:exported="false"/>
  <activity android:name=".OdometerActivity" android:exported="false"/>
  <activity android:name=".BluetoothIntelligenceActivity" android:exported="false"/>
  <service android:name=".RideMonitoringService" android:exported="false" android:foregroundServiceType="location"/>

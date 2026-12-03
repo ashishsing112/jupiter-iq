@@ -1,0 +1,156 @@
+package com.jupiteriq.app;
+
+import android.app.*;
+import android.content.*;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.widget.*;
+import java.io.File;
+import java.time.ZoneId;
+
+/** Everything off the dashboard: your data, riding settings, and the scooter research tools. */
+public class MoreActivity extends Activity {
+    static final String PREF_LAST_BACKUP_MS = "last_backup_ms";
+    private static final int EXPORT_REQUEST = 11, BACKUP_REQUEST = 13, RESTORE_REQUEST = 14;
+    private final ZoneId zone = ZoneId.systemDefault();
+    private TextView lastBackup;
+    private Button gpsMode, speedSource;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        Ui.padForSystemBars(root, Ui.dp(this, 16));
+        scroll.addView(root);
+        root.addView(Ui.text(this, "MORE", 25, 0));
+
+        root.addView(caption("YOUR DATA"));
+        lastBackup = Ui.text(this, "", 13, Ui.SECONDARY); root.addView(lastBackup);
+        root.addView(button("Back up data", this::beginBackup));
+        root.addView(button("Restore backup", this::beginRestore));
+        root.addView(button("Export all data (JSON)", this::beginExport));
+
+        root.addView(caption("RIDING"));
+        gpsMode = button("", this::toggleGpsMode); root.addView(gpsMode);
+        speedSource = button("", this::toggleSpeedSource); root.addView(speedSource);
+        root.addView(button("Battery and background settings", this::openBatterySettings));
+
+        root.addView(caption("SCOOTER AND DIAGNOSTICS"));
+        root.addView(button("Bluetooth intelligence and status heartbeat", () -> startActivity(new Intent(this, BluetoothIntelligenceActivity.class))));
+        root.addView(button("Trip A distance check", () -> startActivity(new Intent(this, OdometerActivity.class))));
+
+        root.addView(caption("ABOUT"));
+        root.addView(Ui.text(this, "Leave monitoring on: rides start by themselves when the scooter switches on, and GPS sleeps while it is off. "
+                + "With Bluetooth and the status heartbeat on, speed, odometer, range and economy come from the scooter; GPS records the route. "
+                + "Every app-visible Bluetooth payload is preserved before decoding. Nothing leaves the phone unless you export or back it up.", 13, Ui.SECONDARY));
+        root.addView(Ui.text(this, "Jupiter IQ " + Ui.version(this) + "  •  database schema " + RideDatabase.SCHEMA_VERSION, 13, Ui.SECONDARY));
+        setContentView(scroll);
+    }
+
+    @Override protected void onResume() { super.onResume(); updateLabels(); }
+
+    private void updateLabels() {
+        long last = prefs().getLong(PREF_LAST_BACKUP_MS, 0);
+        lastBackup.setText(last <= 0 ? "No backup made on this phone yet." : "Last backup: " + RideHistory.dayInSentence(last, System.currentTimeMillis(), zone) + " at " + RideHistory.clock(last, zone)
+                + ". Keep a copy off the phone too.");
+        gpsMode.setText(prefs().getBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER, true) ? "GPS: only while scooter is on" : "GPS: always on while monitoring");
+        speedSource.setText(prefs().getBoolean(RideMonitoringService.PREF_SCOOTER_SPEED, true) ? "Speed: scooter speedometer (GPS if not connected)" : "Speed: GPS");
+    }
+
+    private void toggleGpsMode() { flip(RideMonitoringService.PREF_GPS_WITH_SCOOTER); }
+    private void toggleSpeedSource() { flip(RideMonitoringService.PREF_SCOOTER_SPEED); }
+    private void flip(String key) { prefs().edit().putBoolean(key, !prefs().getBoolean(key, true)).apply(); updateLabels(); }
+
+    private void openBatterySettings() {
+        try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+    }
+
+    // A backup is the whole database as one file; restoring replaces everything on the phone after a confirmation.
+    private void beginBackup() {
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/vnd.sqlite3").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_TITLE, BackupManager.fileName(System.currentTimeMillis(), zone)), BACKUP_REQUEST);
+    }
+
+    private void beginRestore() {
+        if (prefs().getBoolean("monitoring", false)) {
+            message("Turn off monitoring first", "Restoring replaces the ride database, so monitoring must be off while it happens. Turn it off on the dashboard, restore, then turn it back on.");
+            return;
+        }
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), RESTORE_REQUEST);
+    }
+
+    private void beginExport() {
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_TITLE, "jupiter-iq-export-" + System.currentTimeMillis() + ".json"), EXPORT_REQUEST);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        if (request == BACKUP_REQUEST) finishBackup(uri);
+        else if (request == RESTORE_REQUEST) checkRestore(uri);
+        else if (request == EXPORT_REQUEST) finishExport(uri);
+    }
+
+    private void finishBackup(Uri uri) {
+        Toast.makeText(this, "Backing up…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                BackupManager.backUp(this, uri);
+                prefs().edit().putLong(PREF_LAST_BACKUP_MS, System.currentTimeMillis()).apply();
+                String saved = BackupManager.describe(BackupManager.current(this), zone);
+                runOnUiThread(() -> { updateLabels(); message("Backup saved", "Saved " + saved + ".\n\nKeep a copy off the phone too, for example in cloud storage or on a computer, so a lost phone does not take your rides with it."); });
+            } catch (Exception e) { runOnUiThread(() -> message("Backup failed", String.valueOf(e.getMessage()))); }
+        }, "JupiterBackup").start();
+    }
+
+    private void checkRestore(Uri uri) {
+        Toast.makeText(this, "Checking backup…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            File staged = null;
+            try {
+                staged = BackupManager.stage(this, uri);
+                BackupManager.Summary backup = BackupManager.inspect(staged), now = BackupManager.current(this);
+                File file = staged;
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Replace data on this phone?")
+                        .setMessage("Backup: " + BackupManager.describe(backup, zone) + "\n\nOn this phone now: " + BackupManager.describe(now, zone)
+                                + "\n\nEverything on the phone is replaced by the backup. A copy of the current data is kept in the app until the next restore."
+                                + (backup.settings ? "\n\nThe backup's settings (status heartbeat, GPS mode, speed source) replace this phone's too. Monitoring stays off until you turn it on."
+                                        : "\n\nThis backup was made before settings were included, so this phone's settings are kept."))
+                        .setPositiveButton("Replace", (d, w) -> restore(file)).setNegativeButton("Cancel", (d, w) -> BackupManager.discard(file))
+                        .setOnCancelListener(d -> BackupManager.discard(file)).show());
+            } catch (Exception e) {
+                BackupManager.discard(staged);
+                runOnUiThread(() -> message("Cannot restore this file", String.valueOf(e.getMessage())));
+            }
+        }, "JupiterRestoreCheck").start();
+    }
+
+    private void restore(File staged) {
+        if (prefs().getBoolean("monitoring", false)) { BackupManager.discard(staged); message("Turn off monitoring first", "Monitoring was turned on, so nothing was restored."); return; }
+        Toast.makeText(this, "Restoring…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                boolean settings = BackupManager.restore(this, staged);
+                String now = BackupManager.describe(BackupManager.current(this), zone);
+                boolean heartbeat = prefs().getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false);
+                runOnUiThread(() -> { updateLabels(); message("Restore complete", "This phone now has " + now + "."
+                        + (settings ? " Settings were restored too: status heartbeat " + (heartbeat ? "on" : "off") + "." : "") + "\n\nTurn on monitoring when you are ready."); });
+            } catch (Exception e) { runOnUiThread(() -> message("Restore failed", String.valueOf(e.getMessage()))); }
+        }, "JupiterRestore").start();
+    }
+
+    private void finishExport(Uri uri) {
+        new Thread(() -> {
+            try { ExportManager.writeJson(this, uri); runOnUiThread(() -> Toast.makeText(this, "Export complete", Toast.LENGTH_SHORT).show()); }
+            catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, "Export failed: " + e.getMessage(), Toast.LENGTH_LONG).show()); }
+        }, "JupiterExport").start();
+    }
+
+    private SharedPreferences prefs() { return getSharedPreferences("jupiter", MODE_PRIVATE); }
+    private void message(String title, String body) { new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("OK", null).show(); }
+    private TextView caption(String s) { TextView t = Ui.text(this, s, 11, Ui.SECONDARY); t.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 4)); return t; }
+    private Button button(String label, Runnable action) { Button b = new Button(this); b.setText(label); b.setOnClickListener(v -> action.run()); return b; }
+}

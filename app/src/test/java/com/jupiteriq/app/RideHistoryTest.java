@@ -62,4 +62,10 @@ public class RideHistoryTest {
         assertEquals("End not recorded", RideHistory.endReason(null));
         assertEquals("something new", RideHistory.endReason("something_new"));
     }
+
+    @Test public void dayInSentenceLowersOnlyTodayAndYesterday() {
+        assertEquals("today", RideHistory.dayInSentence(NOW, NOW, IST));
+        assertEquals("yesterday", RideHistory.dayInSentence(NOW - 86_400_000L, NOW, IST));
+        assertEquals("Mon, 30 Nov", RideHistory.dayInSentence(NOW - 2 * 86_400_000L, NOW, IST));
+    }
 }

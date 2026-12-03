@@ -22,6 +22,7 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Scooter odometer, speed, range and fuel economy | Implemented (v0.8.0); odometer, range and economy verified against the dashboard |
 | Ride distance from the scooter odometer, beside GPS | Implemented (v0.8.0) |
 | Fuel mileage (full tank to full tank), cost per km, odometer filled in from the scooter | Implemented (v0.12.0) |
+| Ride-focused dashboard with plain-word status and fix-it warnings; settings and tools under More | Implemented (v0.13.0) |
 | Navigation, cluster turn-by-turn | Planned |
 
 ## Build
@@ -54,7 +55,7 @@ SHA-256 c3:0a:8b:1b:c1:6b:b5:4c:2f:bc:f6:03:66:f3:f1:20:6a:bf:d1:b7:25:9f:2a:b9:
 
 ### Backup and restore
 
-On the dashboard, **Back up data** saves the whole database as one `.db` file wherever you choose (Downloads, a cloud drive). **Restore backup** replaces everything on the phone with a chosen backup after showing what each side holds; monitoring must be off. The file is checked first (that it is a Jupiter IQ database, undamaged and not from a newer app version), older backups are upgraded to the current schema, and the replacement happens in one transaction. A copy of the data from before the last restore is kept inside the app. Backups are ordinary SQLite files, so `tools/ride_data_server.py` can read them with `JIQ_DB=path`.
+On **More**, **Back up data** saves the whole database as one `.db` file wherever you choose (Downloads, a cloud drive). **Restore backup** replaces everything on the phone with a chosen backup after showing what each side holds; monitoring must be off. The file is checked first (that it is a Jupiter IQ database, undamaged and not from a newer app version), older backups are upgraded to the current schema, and the replacement happens in one transaction. A copy of the data from before the last restore is kept inside the app. Backups are ordinary SQLite files, so `tools/ride_data_server.py` can read them with `JIQ_DB=path`.
 
 Since v0.11.1 a backup also carries the app's settings (status heartbeat and overspeed limit, GPS mode, speed source, scooter address, and a Trip A check in progress), and restoring applies them. Monitoring is never restored: turn it on yourself once permissions are granted. Backups made with v0.11.0 restore the data and leave the phone's settings alone.
 
@@ -104,7 +105,7 @@ Key documents:
 
 - [Master project context](docs/JUPITER-IQ-MASTER-CONTEXT.md): full history, findings, roadmap and development rules
 - [BLE protocol evidence](docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) and [capture architecture](docs/JUPITER-IQ-BLE-CAPTURE-ARCHITECTURE.md)
-- [v0.12.0 changelog](docs/JUPITER-IQ-v0.12.0-CHANGELOG.md) (earlier changelogs are in `docs/`)
+- [v0.13.0 changelog](docs/JUPITER-IQ-v0.13.0-CHANGELOG.md) (earlier changelogs are in `docs/`)
 
 APKs, phone databases and photos are deliberately not committed.
 

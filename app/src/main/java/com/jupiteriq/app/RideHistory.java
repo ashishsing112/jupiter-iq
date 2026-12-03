@@ -43,6 +43,12 @@ public final class RideHistory {
         return d.format(DateTimeFormatter.ofPattern(d.getYear() == today.getYear() ? "EEE, d MMM" : "EEE, d MMM yyyy", Locale.ENGLISH));
     }
 
+    /** {@link #dayLabel} for the middle of a sentence: "today" and "yesterday" lower-case, dates as they are. */
+    public static String dayInSentence(long ms, long nowMs, ZoneId zone) {
+        String label = dayLabel(ms, nowMs, zone);
+        return label.equals("Today") || label.equals("Yesterday") ? label.toLowerCase(Locale.ROOT) : label;
+    }
+
     public static String clock(long ms, ZoneId zone) {
         return Instant.ofEpochMilli(ms).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT));
     }

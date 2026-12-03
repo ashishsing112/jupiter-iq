@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 3 December 2026\
-**Built version:** `0.12.0-fuel` (installed 3 December 2026)\
-**Version code:** 27 (database schema 8)\
+**Built version:** `0.13.0-dashboard` (installed 3 December 2026)\
+**Version code:** 28 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — fuel analytics (v0.12.0, installed 3 December 2026)**
+## **Latest update — ride-focused dashboard (v0.13.0, installed 3 December 2026)**
+
+The dashboard now shows status in plain words ("Waiting for movement", "Looking for the scooter • GPS good"), warnings only when something needs fixing (Bluetooth off, battery restrictions, status heartbeat off, no backup in two weeks), a ride card with speed and the scooter's last-seen odometer, range and economy, and today and this week's totals with the last ride. Settings, backup and restore, export and the research tools moved to a new More screen. The version is now read from `build.gradle` at runtime everywhere. Phase C is complete apart from navigation. Checked on the phone with monitoring off and briefly on; the dashboard during a ride has not been seen yet. See [JUPITER-IQ-v0.13.0-CHANGELOG.md](JUPITER-IQ-v0.13.0-CHANGELOG.md).
+
+## **Earlier update — fuel analytics (v0.12.0, installed 3 December 2026)**
 
 The fuel screen now works out mileage from full tank to full tank: the distance between two full-tank fill-ups over the litres put in after the first, up to and including the second, with partial top-ups in between counted. It also shows cost per km, average price per litre, km since the last reading, and the scooter's own economy and range for comparison. The odometer fills itself in from the latest scooter reading and is labelled "from scooter" or "entered". A "Filled to a full tank" box (off by default) and tap-to-edit were added. With fewer facts the screen shows a labelled rough figure or says what is needed. Schema 8 adds `fuel_records.full_tank` and `odometer_source`. The one fill-up so far (28 Nov, 3.32 L, ₹339.04) predates scooter odometer data, so its reading was left blank rather than inferred. Installed and checked on the phone: schema 8 upgrade, the existing fill-up, guidance and odometer pre-fill. Measured mileage awaits two full-tank fill-ups. See [JUPITER-IQ-v0.12.0-CHANGELOG.md](JUPITER-IQ-v0.12.0-CHANGELOG.md).
 

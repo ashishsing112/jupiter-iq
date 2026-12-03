@@ -1,6 +1,7 @@
 package com.jupiteriq.app;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
@@ -17,15 +18,26 @@ import java.util.*;
 final class BackupManager {
     /** Tables a file must have to be taken as a Jupiter IQ backup. */
     static final Set<String> REQUIRED_TABLES = new HashSet<>(Arrays.asList("rides", "location_points", "fuel_records", "diagnostic_events"));
-    private static final String SAFETY_COPY = "before-restore.db";
+    private static final String SAFETY_COPY = "before-restore.db", SETTINGS_TABLE = "backup_settings";
+    /**
+     * Settings a backup carries, by preferences file, so a new phone gets the status heartbeat and the rest without
+     * setting them again. Monitoring itself is left out: it is turned on by hand once permissions are granted.
+     */
+    static final Map<String, List<String>> SETTINGS = new LinkedHashMap<>();
+    static {
+        SETTINGS.put("jupiter", Arrays.asList(BleManager.PREF_STATUS_HEARTBEAT, BleManager.PREF_OVERSPEED_KMH,
+                RideMonitoringService.PREF_GPS_WITH_SCOOTER, RideMonitoringService.PREF_SCOOTER_SPEED, "scooter_address"));
+        SETTINGS.put(OdometerActivity.PREFS, Arrays.asList(OdometerActivity.ACTIVE_ID, OdometerActivity.START_KM));
+    }
 
     private BackupManager() {}
 
     /** What a backup file holds, shown before anything is replaced. */
     static final class Summary {
-        final int schema; final long rides, fuelRecords, firstRideMs, lastRideMs;
-        Summary(int schema, long rides, long fuelRecords, long firstRideMs, long lastRideMs) {
+        final int schema; final long rides, fuelRecords, firstRideMs, lastRideMs; final boolean settings;
+        Summary(int schema, long rides, long fuelRecords, long firstRideMs, long lastRideMs, boolean settings) {
             this.schema = schema; this.rides = rides; this.fuelRecords = fuelRecords; this.firstRideMs = firstRideMs; this.lastRideMs = lastRideMs;
+            this.settings = settings;
         }
     }
 
@@ -34,6 +46,7 @@ final class BackupManager {
         File snapshot = new File(context.getCacheDir(), "backup-snapshot.db");
         try {
             snapshot(context, snapshot);
+            addSettings(context, snapshot);
             try (InputStream in = new FileInputStream(snapshot); OutputStream out = context.getContentResolver().openOutputStream(uri, "wt")) {
                 if (out == null) throw new IOException("Cannot open the chosen file");
                 copy(in, out);
@@ -78,7 +91,7 @@ final class BackupManager {
         long rides, fuel, first, last;
         try (Cursor c = db.rawQuery("SELECT COUNT(*), MIN(start_ms), MAX(start_ms) FROM rides", null)) { c.moveToFirst(); rides = c.getLong(0); first = c.getLong(1); last = c.getLong(2); }
         try (Cursor c = db.rawQuery("SELECT COUNT(*) FROM fuel_records", null)) { c.moveToFirst(); fuel = c.getLong(0); }
-        return new Summary(db.getVersion(), rides, fuel, first, last);
+        return new Summary(db.getVersion(), rides, fuel, first, last, hasTable(db, "main", SETTINGS_TABLE));
     }
 
     /** "12 rides (27 Nov – 3 Dec 2026), 1 fuel record" */
@@ -108,18 +121,23 @@ final class BackupManager {
 
     /**
      * Replaces every table's rows with the staged backup's, in one transaction, after keeping a safety copy of the
-     * current data. Monitoring must be off so the service is not writing. Older backups are upgraded first.
+     * current data. Monitoring must be off so the service is not writing. Older backups are upgraded first. The
+     * backup's settings replace this phone's when it has them; returns whether it did.
      */
-    static void restore(Context context, File staged) throws IOException {
+    @android.annotation.SuppressLint("ApplySharedPref") // Runs off the UI thread, and callers read the settings straight back.
+    static boolean restore(Context context, File staged) throws IOException {
         // Opening the staged copy through the helper runs the same schema upgrades the app itself would.
         RideDatabase upgrade = new RideDatabase(context, staged.getAbsolutePath());
         try { upgrade.getWritableDatabase(); } finally { upgrade.close(); }
         snapshot(context, new File(context.getFilesDir(), SAFETY_COPY));
         RideDatabase helper = new RideDatabase(context);
         SQLiteDatabase db = helper.getWritableDatabase();
+        Map<String, Map<String, Object>> settings;
         try {
             db.execSQL("ATTACH DATABASE ? AS backup", new Object[]{staged.getAbsolutePath()});
             try {
+                // Read before changing anything, so a bad settings row stops the restore rather than half-finishing it.
+                settings = readSettings(db);
                 db.beginTransaction();
                 try {
                     for (String table : tables(db)) {
@@ -138,6 +156,73 @@ final class BackupManager {
             helper.close();
             discard(staged);
         }
+        if (settings == null) return false;
+        for (Map.Entry<String, List<String>> file : SETTINGS.entrySet()) {
+            SharedPreferences.Editor editor = context.getSharedPreferences(file.getKey(), Context.MODE_PRIVATE).edit();
+            Map<String, Object> saved = settings.getOrDefault(file.getKey(), Collections.emptyMap());
+            // A setting missing from the backup was at its default there, so it goes back to the default here.
+            for (String key : file.getValue()) { if (saved.containsKey(key)) put(editor, key, saved.get(key)); else editor.remove(key); }
+            editor.commit();
+        }
+        return true;
+    }
+
+    /** One setting as a backup row {file, key, type, value}, or null when there is nothing to carry. */
+    static String[] encode(String file, String key, Object value) {
+        String type = value instanceof Boolean ? "boolean" : value instanceof Integer ? "int" : value instanceof Long ? "long"
+                : value instanceof Float ? "float" : value instanceof String ? "string" : null;
+        return type == null ? null : new String[]{file, key, type, String.valueOf(value)};
+    }
+
+    static Object decode(String type, String value) {
+        switch (type) {
+            case "boolean": return Boolean.parseBoolean(value);
+            case "int": return Integer.parseInt(value);
+            case "long": return Long.parseLong(value);
+            case "float": return Float.parseFloat(value);
+            case "string": return value;
+            default: throw new IllegalArgumentException("unknown setting type " + type);
+        }
+    }
+
+    private static void put(SharedPreferences.Editor editor, String key, Object value) {
+        if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
+        else if (value instanceof Integer) editor.putInt(key, (Integer) value);
+        else if (value instanceof Long) editor.putLong(key, (Long) value);
+        else if (value instanceof Float) editor.putFloat(key, (Float) value);
+        else editor.putString(key, (String) value);
+    }
+
+    private static void addSettings(Context context, File snapshot) {
+        SQLiteDatabase db = SQLiteDatabase.openDatabase(snapshot.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+        try {
+            db.execSQL("CREATE TABLE " + SETTINGS_TABLE + "(file TEXT NOT NULL,key TEXT NOT NULL,type TEXT NOT NULL,value TEXT NOT NULL)");
+            for (Map.Entry<String, List<String>> file : SETTINGS.entrySet()) {
+                Map<String, ?> all = context.getSharedPreferences(file.getKey(), Context.MODE_PRIVATE).getAll();
+                for (String key : file.getValue()) {
+                    String[] row = encode(file.getKey(), key, all.get(key));
+                    if (row != null) db.execSQL("INSERT INTO " + SETTINGS_TABLE + " VALUES(?,?,?,?)", row);
+                }
+            }
+        } finally { db.close(); }
+    }
+
+    /** The attached backup's carried settings by file, or null for a backup made before settings were included. */
+    private static Map<String, Map<String, Object>> readSettings(SQLiteDatabase db) {
+        if (!hasTable(db, "backup", SETTINGS_TABLE)) return null;
+        Map<String, Map<String, Object>> settings = new HashMap<>();
+        try (Cursor c = db.rawQuery("SELECT file,key,type,value FROM backup." + SETTINGS_TABLE, null)) {
+            while (c.moveToNext()) {
+                List<String> carried = SETTINGS.get(c.getString(0));
+                if (carried == null || !carried.contains(c.getString(1))) continue;
+                settings.computeIfAbsent(c.getString(0), k -> new HashMap<>()).put(c.getString(1), decode(c.getString(2), c.getString(3)));
+            }
+        }
+        return settings;
+    }
+
+    private static boolean hasTable(SQLiteDatabase db, String schema, String table) {
+        try (Cursor c = db.rawQuery("SELECT 1 FROM " + schema + ".sqlite_master WHERE type='table' AND name=?", new String[]{table})) { return c.moveToFirst(); }
     }
 
     /** Deletes a staged copy and any journal files SQLite left beside it. */

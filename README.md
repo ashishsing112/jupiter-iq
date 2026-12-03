@@ -16,7 +16,7 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Route map coloured by speed, and speedometer vs GPS chart, per ride | Implemented (v0.10.0), offline with no map tiles |
 | Fuel records and Trip A distance checks | Implemented |
 | JSON export of all data | Implemented |
-| Backup and restore of all data inside the app | Implemented (v0.11.0) |
+| Backup and restore of all data and settings inside the app | Implemented (v0.11.0, settings v0.11.1) |
 | Raw Bluetooth capture and frame statistics | Implemented (v0.7) |
 | Opt-in TVS phone-status heartbeat | Implemented, road-tested 30 Nov 2026 (v0.7.1) |
 | Scooter odometer, speed, range and fuel economy | Implemented (v0.8.0); odometer, range and economy verified against the dashboard |
@@ -54,6 +54,10 @@ SHA-256 c3:0a:8b:1b:c1:6b:b5:4c:2f:bc:f6:03:66:f3:f1:20:6a:bf:d1:b7:25:9f:2a:b9:
 ### Backup and restore
 
 On the dashboard, **Back up data** saves the whole database as one `.db` file wherever you choose (Downloads, a cloud drive). **Restore backup** replaces everything on the phone with a chosen backup after showing what each side holds; monitoring must be off. The file is checked first (that it is a Jupiter IQ database, undamaged and not from a newer app version), older backups are upgraded to the current schema, and the replacement happens in one transaction. A copy of the data from before the last restore is kept inside the app. Backups are ordinary SQLite files, so `tools/ride_data_server.py` can read them with `JIQ_DB=path`.
+
+Since v0.11.1 a backup also carries the app's settings (status heartbeat and overspeed limit, GPS mode, speed source, scooter address, and a Trip A check in progress), and restoring applies them. Monitoring is never restored: turn it on yourself once permissions are granted. Backups made with v0.11.0 restore the data and leave the phone's settings alone.
+
+**Moving to a new phone:** back up on the old phone, copy the file across, install the APK on the new phone, then **Restore backup**. Afterwards grant the permissions when turning on monitoring, and allow unrestricted battery use (Battery and background settings). The scooter needs no pairing. Stop monitoring on the old phone: two phones compete for the scooter's single Bluetooth connection.
 
 ## Bluetooth
 
@@ -99,7 +103,7 @@ Key documents:
 
 - [Master project context](docs/JUPITER-IQ-MASTER-CONTEXT.md): full history, findings, roadmap and development rules
 - [BLE protocol evidence](docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) and [capture architecture](docs/JUPITER-IQ-BLE-CAPTURE-ARCHITECTURE.md)
-- [v0.11.0 changelog](docs/JUPITER-IQ-v0.11.0-CHANGELOG.md) (earlier changelogs are in `docs/`)
+- [v0.11.1 changelog](docs/JUPITER-IQ-v0.11.1-CHANGELOG.md) (earlier changelogs are in `docs/`)
 
 APKs, phone databases and photos are deliberately not committed.
 

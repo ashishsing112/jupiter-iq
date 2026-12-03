@@ -5,16 +5,16 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 3 December 2026\
-**Built version:** `0.11.0-backup` (installed 3 December 2026)\
-**Version code:** 25 (database schema 7)\
+**Built version:** `0.11.1-backup` (installed 3 December 2026)\
+**Version code:** 26 (database schema 7)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — backup, restore and a permanent signing key (v0.11.0, 3 December 2026)**
+## **Latest update — backup, restore and a permanent signing key (v0.11.0–0.11.1, 3 December 2026)**
 
-v0.10.0 was installed on 3 December and checked on the phone against ride 17 (3.6 km by odometer, 3.62 km GPS). v0.11.0 starts Phase E. The dashboard can now back up the whole database to a file and restore from one, with checks, an upgrade of older backups, a single transaction and a safety copy. Tested on the phone: the backup matched the live data in all 14 tables, and restoring it left every row identical. The app's existing signing key was kept rather than replaced, so no uninstall was needed. It is copied to `~/.config/jupiter-iq/signing.keystore` and used for every build, the build fails without it, and `scripts/install.sh` checks the certificate (SHA-256 `c30a8b1b…503834a`). The keystore must be backed up off the laptop. Standby auto-start remains untested: ride 17, like rides 14–16, began with monitoring turned on by hand while the scooter was already running. See [JUPITER-IQ-v0.11.0-CHANGELOG.md](JUPITER-IQ-v0.11.0-CHANGELOG.md).
+v0.10.0 was installed on 3 December and checked on the phone against ride 17 (3.6 km by odometer, 3.62 km GPS). v0.11.0 starts Phase E. The dashboard can now back up the whole database to a file and restore from one, with checks, an upgrade of older backups, a single transaction and a safety copy. Tested on the phone: the backup matched the live data in all 14 tables, and restoring it left every row identical. The app's existing signing key was kept rather than replaced, so no uninstall was needed. It is copied to `~/.config/jupiter-iq/signing.keystore` and used for every build, the build fails without it, and `scripts/install.sh` checks the certificate (SHA-256 `c30a8b1b…503834a`). The keystore must be backed up off the laptop. v0.11.1 adds the app's settings to backups (status heartbeat, overspeed limit, GPS mode, speed source, scooter address, open Trip A check, but never monitoring), so restoring on a new phone needs no setup beyond permissions and battery exemption; see [JUPITER-IQ-v0.11.1-CHANGELOG.md](JUPITER-IQ-v0.11.1-CHANGELOG.md). Standby auto-start remains untested: ride 17, like rides 14–16, began with monitoring turned on by hand while the scooter was already running. See [JUPITER-IQ-v0.11.0-CHANGELOG.md](JUPITER-IQ-v0.11.0-CHANGELOG.md).
 
 ## **Earlier update — ride history and route maps (v0.10.0, installed 3 December 2026)**
 

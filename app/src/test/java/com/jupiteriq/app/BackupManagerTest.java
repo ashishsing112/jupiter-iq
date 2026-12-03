@@ -23,12 +23,28 @@ public class BackupManagerTest {
 
     @Test public void describesWhatABackupHolds() {
         long first = 1795800000000L, last = 1796271571754L; // 27 Nov and 3 Dec 2026
-        assertEquals("17 rides (27 Nov – 3 Dec 2026), 1 fuel record", BackupManager.describe(new BackupManager.Summary(7, 17, 1, first, last), IST));
-        assertEquals("1 ride (3 Dec 2026), 0 fuel records", BackupManager.describe(new BackupManager.Summary(7, 1, 0, last, last), IST));
-        assertEquals("0 rides, 2 fuel records", BackupManager.describe(new BackupManager.Summary(7, 0, 2, 0, 0), IST));
+        assertEquals("17 rides (27 Nov – 3 Dec 2026), 1 fuel record", BackupManager.describe(new BackupManager.Summary(7, 17, 1, first, last, true), IST));
+        assertEquals("1 ride (3 Dec 2026), 0 fuel records", BackupManager.describe(new BackupManager.Summary(7, 1, 0, last, last, true), IST));
+        assertEquals("0 rides, 2 fuel records", BackupManager.describe(new BackupManager.Summary(7, 0, 2, 0, 0, false), IST));
     }
 
     @Test public void namesFilesByLocalTime() {
         assertEquals("jupiter-iq-backup-20261203-0949.db", BackupManager.fileName(1796271571754L, IST));
+    }
+
+    @Test public void settingsSurviveTheTripThroughABackup() {
+        Object[] values = {true, 120, 1795868279000L, 1203.0f, "9A:3E:C9:64:E0:58"};
+        for (Object v : values) {
+            String[] row = BackupManager.encode("jupiter", "k", v);
+            assertEquals(v, BackupManager.decode(row[2], row[3]));
+        }
+        assertNull(BackupManager.encode("jupiter", "k", null));
+        assertNull(BackupManager.encode("jupiter", "k", new HashSet<String>()));
+    }
+
+    @Test public void carriesTheHeartbeatButNotMonitoring() {
+        List<String> main = BackupManager.SETTINGS.get("jupiter");
+        assertTrue(main.contains(BleManager.PREF_STATUS_HEARTBEAT));
+        assertFalse(main.contains("monitoring"));
     }
 }

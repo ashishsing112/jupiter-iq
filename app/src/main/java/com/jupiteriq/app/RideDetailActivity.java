@@ -32,7 +32,9 @@ public class RideDetailActivity extends Activity {
         String when = RideHistory.dayLabel(r.startMs, System.currentTimeMillis(), zone) + "  •  " + RideHistory.clock(r.startMs, zone)
                 + (r.recording() ? "  •  recording now" : " – " + RideHistory.clock(r.endMs, zone));
         root.addView(Ui.text(this, when, 15, Ui.SECONDARY));
-        root.addView(Ui.text(this, String.format(Locale.ROOT, r.distanceKm() < 10 ? "%.2f km" : "%.1f km", r.distanceKm()), 34, 0));
+        // The odometer counts in 0.1 km steps, so it gets one decimal; GPS short rides get two.
+        String headline = r.distanceFromScooter() || r.distanceKm() >= 10 ? "%.1f km" : "%.2f km";
+        root.addView(Ui.text(this, String.format(Locale.ROOT, headline, r.distanceKm()), 34, 0));
         root.addView(Ui.text(this, r.distanceFromScooter() ? "Measured by the scooter's odometer" : "Measured by GPS", 13, Ui.SECONDARY));
 
         RouteView map = new RouteView(this, true); map.setRoute(route);

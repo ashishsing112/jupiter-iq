@@ -119,7 +119,7 @@ public class HistoryActivity extends Activity {
             thumb.setRoute(route(r.id));
             times.setText(RideHistory.clock(r.startMs, zone) + (r.recording() ? "  •  recording now" : " – " + RideHistory.clock(r.endMs, zone)));
             String moving = r.legacy() ? RideHistory.duration(r.durationMs) : RideHistory.duration(r.movingMs) + " moving";
-            numbers.setText(String.format(Locale.ROOT, "%s  •  %s  •  max %.0f km/h", RideHistory.distance(r.distanceKm()), moving, r.maxSpeedKmh));
+            numbers.setText(String.format(Locale.ROOT, "%s  •  %s  •  max %.0f km/h", RideHistory.distance(r.distanceKm()), moving, r.maxSpeedKmh));
             String source = r.distanceFromScooter() ? "odometer" : "GPS";
             detail.setText(r.recording() ? "Distance so far by " + source
                     : r.legacy() ? "Early recording, before moving time was measured"

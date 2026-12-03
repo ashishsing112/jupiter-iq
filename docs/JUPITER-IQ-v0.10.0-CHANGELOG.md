@@ -36,4 +36,6 @@ Ride history was a plain text list with no routes, and nothing totalled distance
 ## Verification
 
 - 51/51 JVM tests pass. Android lint: 0 errors, 16 warnings.
-- Not yet installed: the phone was unreachable over adb when this was built, so the screens have not been seen on a device yet.
+- Installed by USB on 3 December 2026 over v0.9.3, after backing up the database (`outputs/backups/jupiter-iq-20261203-100909.db` and `-101056.db`, laptop only). Ride history and the ride screen were checked on the phone against ride 17 (3 Dec, 3.6 km by odometer, 3.62 km GPS, top speed 55 km/h, economy 38 km/l, range 63 km). The totals, route thumbnails, map, stats and speed chart all drew from real data, with no crash.
+- Fixed after that first look: the headline showed the odometer distance as "3.60 km", although the odometer counts in 0.1 km steps. It now shows one decimal for odometer distances. "max 68 km/h" no longer splits across lines in the list.
+- Note: "This week" can show more than "This month" at the start of a month (the week began Monday 30 November).

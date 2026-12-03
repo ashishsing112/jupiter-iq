@@ -5,14 +5,14 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 2 December 2026\
-**Built version:** `0.10.0-history` (installed: `0.9.3-scooter-speed`)\
+**Built version:** `0.10.0-history` (installed 3 December 2026)\
 **Version code:** 24 (database schema 7)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — ride history and route maps (v0.10.0, 2 December 2026)**
+## **Latest update — ride history and route maps (v0.10.0, installed 3 December 2026)**
 
 v0.9.3 was road-tested on rides 15 and 16: both started on the speedometer, and walking after switch-off was excluded. v0.10.0 starts Phase C. Ride history shows totals for today, this week, this month and all time, and a route thumbnail for each ride. A new ride screen has an offline route map coloured by speed, ride numbers, and a speedometer-vs-GPS speed chart. The map uses no tiles and leaves recording gaps blank. See [JUPITER-IQ-v0.10.0-CHANGELOG.md](JUPITER-IQ-v0.10.0-CHANGELOG.md). Every Bluetooth drop since 30 November follows an 8-second burst of about 190 frames/s at 0 km/h; whether this marks switching off is unresolved. Ride data can be read on the laptop with `tools/ride_data_server.py` (MCP server and localhost API, from adb or an app export).
 

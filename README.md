@@ -21,7 +21,8 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Opt-in TVS phone-status heartbeat | Implemented, road-tested 30 Nov 2026 (v0.7.1) |
 | Scooter odometer, speed, range and fuel economy | Implemented (v0.8.0); odometer, range and economy verified against the dashboard |
 | Ride distance from the scooter odometer, beside GPS | Implemented (v0.8.0) |
-| Fuel analytics, navigation, cluster turn-by-turn | Planned |
+| Fuel mileage (full tank to full tank), cost per km, odometer filled in from the scooter | Implemented (v0.12.0) |
+| Navigation, cluster turn-by-turn | Planned |
 
 ## Build
 
@@ -103,7 +104,7 @@ Key documents:
 
 - [Master project context](docs/JUPITER-IQ-MASTER-CONTEXT.md): full history, findings, roadmap and development rules
 - [BLE protocol evidence](docs/JUPITER-IQ-BLE-PROTOCOL-SPEC.md) and [capture architecture](docs/JUPITER-IQ-BLE-CAPTURE-ARCHITECTURE.md)
-- [v0.11.1 changelog](docs/JUPITER-IQ-v0.11.1-CHANGELOG.md) (earlier changelogs are in `docs/`)
+- [v0.12.0 changelog](docs/JUPITER-IQ-v0.12.0-CHANGELOG.md) (earlier changelogs are in `docs/`)
 
 APKs, phone databases and photos are deliberately not committed.
 

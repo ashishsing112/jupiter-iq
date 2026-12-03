@@ -8,7 +8,7 @@ import java.util.*;
 
 public final class RideDatabase extends SQLiteOpenHelper {
     private static final String NAME = "jupiter_iq.db";
-    static final int SCHEMA_VERSION = 7;
+    static final int SCHEMA_VERSION = 8;
     // Dashboard photograph observed at approximately 17:47 IST on 28 Nov 2026.
     private static final long KNOWN_CALIBRATION_END_MS = 1_795_868_279_000L;
 
@@ -22,7 +22,7 @@ public final class RideDatabase extends SQLiteOpenHelper {
                 + NATIVE_COLUMNS + ")");
         db.execSQL("CREATE TABLE location_points(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER NOT NULL,timestamp_ms INTEGER NOT NULL,latitude REAL NOT NULL,longitude REAL NOT NULL,accuracy_m REAL,speed_mps REAL,altitude_m REAL,FOREIGN KEY(ride_id) REFERENCES rides(id))");
         db.execSQL("CREATE TABLE telemetry(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER,timestamp_ms INTEGER NOT NULL,characteristic TEXT NOT NULL,hex TEXT NOT NULL,frame_type TEXT,candidate_speed_kmh INTEGER,gps_speed_kmh REAL)");
-        db.execSQL("CREATE TABLE fuel_records(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp_ms INTEGER NOT NULL,litres REAL NOT NULL,cost REAL NOT NULL,odometer_km REAL,notes TEXT)");
+        db.execSQL("CREATE TABLE fuel_records(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp_ms INTEGER NOT NULL,litres REAL NOT NULL,cost REAL NOT NULL,odometer_km REAL,notes TEXT," + FUEL_COLUMNS + ")");
         db.execSQL("CREATE TABLE diagnostic_events(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER,timestamp_ms INTEGER NOT NULL,event_type TEXT NOT NULL,detail TEXT)");
         db.execSQL("CREATE TABLE odometer_checks(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,start_km REAL NOT NULL,end_ms INTEGER,end_km REAL,distance_km REAL,source TEXT NOT NULL DEFAULT 'trip_a')");
         db.execSQL("CREATE INDEX telemetry_time ON telemetry(timestamp_ms)");
@@ -61,7 +61,11 @@ public final class RideDatabase extends SQLiteOpenHelper {
         }
         // Schema 7 judges coverage by uncovered GPS distance as well as time, so earlier rides are re-checked.
         if (oldVersion == 6) backfillNativeDistances(db);
+        // Schema 8: whether a fill-up filled the tank (null for earlier ones: not recorded) and where its odometer came from.
+        if (oldVersion < 8) for (String column : FUEL_COLUMNS.split(",")) db.execSQL("ALTER TABLE fuel_records ADD COLUMN " + column);
     }
+
+    private static final String FUEL_COLUMNS = "full_tank INTEGER,odometer_source TEXT";
 
     // Scooter odometer distance, stored beside GPS distance and never replacing it.
     private static final String NATIVE_COLUMNS = "native_start_odometer_km REAL,native_end_odometer_km REAL,native_distance_km REAL,native_distance_status TEXT";
@@ -284,10 +288,35 @@ public final class RideDatabase extends SQLiteOpenHelper {
         } return out;
     }
 
-    public synchronized void addFuel(double litres, double cost, Double odometer, String notes) {
-        ContentValues v = new ContentValues(); v.put("timestamp_ms", System.currentTimeMillis()); v.put("litres", litres); v.put("cost", cost);
-        if (odometer == null) v.putNull("odometer_km"); else v.put("odometer_km", odometer); v.put("notes", notes);
-        getWritableDatabase().insertOrThrow("fuel_records", null, v);
+    /** Saves a fill-up, or updates fill-up {@code id} when it is not null. {@code odometerSource} is "scooter" or "entered". */
+    public synchronized void saveFuel(Long id, double litres, double cost, Double odometer, boolean fullTank, String odometerSource, String notes) {
+        ContentValues v = new ContentValues(); v.put("litres", litres); v.put("cost", cost);
+        if (odometer == null) { v.putNull("odometer_km"); v.putNull("odometer_source"); } else { v.put("odometer_km", odometer); v.put("odometer_source", odometerSource); }
+        v.put("full_tank", fullTank ? 1 : 0); v.put("notes", notes);
+        if (id == null) { v.put("timestamp_ms", System.currentTimeMillis()); getWritableDatabase().insertOrThrow("fuel_records", null, v); }
+        else getWritableDatabase().update("fuel_records", v, "id=?", new String[]{Long.toString(id)});
+    }
+
+    public synchronized void deleteFuel(long id) { getWritableDatabase().delete("fuel_records", "id=?", new String[]{Long.toString(id)}); }
+
+    public synchronized List<FuelLog.Fill> fuelFills() {
+        ArrayList<FuelLog.Fill> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id,timestamp_ms,litres,cost,odometer_km,full_tank,odometer_source,notes FROM fuel_records ORDER BY timestamp_ms DESC", null)) {
+            while (c.moveToNext()) out.add(new FuelLog.Fill(c.getLong(0), c.getLong(1), c.getDouble(2), c.getDouble(3), c.isNull(4) ? null : c.getDouble(4),
+                    c.isNull(5) ? null : c.getInt(5) == 1, c.getString(6), c.getString(7)));
+        }
+        return out;
+    }
+
+    /** The scooter's most recent odometer reading as {km, time ms}, or null if it has never sent one. */
+    public synchronized double[] latestOdometer() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT timestamp_ms,hex FROM telemetry WHERE frame_type='5A10' ORDER BY timestamp_ms DESC LIMIT 50", null)) {
+            while (c.moveToNext()) {
+                Double km = NativeTelemetry.odometerKm(HistoricalCaptureImporter.decodeHex(c.getString(1)));
+                if (km != null) return new double[]{km, c.getLong(0)};
+            }
+        }
+        return null;
     }
 
     public synchronized long startOdometerCheck(double startKm) {
@@ -368,19 +397,6 @@ public final class RideDatabase extends SQLiteOpenHelper {
                 String when = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(c.getLong(0)));
                 double dashboard = c.getDouble(3), gps = c.getDouble(4), coverage = dashboard <= 0 ? 0 : 100.0 * gps / dashboard;
                 out.add(String.format(Locale.ROOT, "%s\nTrip A %.1f → %.1f km  •  dashboard %.1f km\nRecorded GPS %.2f km  •  coverage %.0f%%", when, c.getDouble(1), c.getDouble(2), dashboard, gps, coverage));
-            }
-        }
-        return out;
-    }
-
-    public synchronized List<String> fuelSummaries() {
-        ArrayList<String> out = new ArrayList<>();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT timestamp_ms,litres,cost,odometer_km,notes FROM fuel_records ORDER BY timestamp_ms DESC", null)) {
-            while (c.moveToNext()) {
-                String when = DateFormat.getDateInstance(DateFormat.MEDIUM).format(new Date(c.getLong(0)));
-                String odo = c.isNull(3) ? "odometer not entered" : String.format(Locale.ROOT, "%.1f km", c.getDouble(3));
-                out.add(String.format(Locale.ROOT, "%s\n%.2f L  •  ₹%.2f  •  %s%s", when, c.getDouble(1), c.getDouble(2), odo,
-                        c.getString(4) == null || c.getString(4).isEmpty() ? "" : "\n" + c.getString(4)));
             }
         }
         return out;

@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 5 December 2026\
-**Built version:** `0.14.1-speedometer-rides` (installed 5 December 2026)\
-**Version code:** 30 (database schema 8)\
+**Built version:** `0.15.0-navigate` (installed 5 December 2026)\
+**Version code:** 31 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — first measured mileage, and rides from the speedometer (v0.14.1, 5 December 2026)**
+## **Latest update — Phase D started: Navigate (v0.15.0, 5 December 2026)**
+
+Dashboard → Navigate opens Google Maps turn-by-turn in two-wheeler mode and keeps five recent destinations. From the decompiled TVS Connect app, the Jupiter cluster's navigation messages are two 20-byte frames, `5A 4E` (distance to turn, minutes and distance left, arrow ID, flag) and `5B 4F` (17 characters of text). The arrow numbering depends on variant, cluster software and map provider, so nothing is sent to the cluster until a capture ride with TVS Connect navigating shows the real bytes. `tools/btsnoop_nav.py` decodes that capture. See [JUPITER-IQ-NAVIGATION-RESEARCH.md](JUPITER-IQ-NAVIGATION-RESEARCH.md) and [JUPITER-IQ-v0.15.0-CHANGELOG.md](JUPITER-IQ-v0.15.0-CHANGELOG.md).
+
+## **Earlier update — first measured mileage, and rides from the speedometer (v0.14.1, 5 December 2026)**
 
 Two full-tank fill-ups now give the first measured mileage: **31.7 km/l over 99.0 km, ₹3.22 per km** (28 Nov, 3.32 L, odometer 1230.4 km from a dashboard photo at 17:47; 5 Dec, 3.12 L for ₹318.61 at ₹102.12/L, odometer 1329.4 km from the scooter's data while stopped at the pump 12:21–12:25). The scooter's trip computer claims 38 km/l. Since the fill-up the scooter has reported range 0 km, apparently resetting its estimate after refuelling, which is a lead for fuel-level research.
 

@@ -24,7 +24,8 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Fuel mileage (full tank to full tank), cost per km, odometer filled in from the scooter | Implemented (v0.12.0); first measured 31.7 km/l on 5 Dec 2026 |
 | Ride-focused dashboard with plain-word status and fix-it warnings; settings and tools under More | Implemented (v0.13.0) |
 | Choosing another scooter from a Bluetooth scan | Implemented (v0.14.0); decoding checked on the original scooter only |
-| Navigation, cluster turn-by-turn | Planned |
+| Navigation: Google Maps directions from the app | Implemented (v0.15.0) |
+| Turn arrows on the scooter's cluster | Researching: message layout known, capture ride next ([notes](docs/JUPITER-IQ-NAVIGATION-RESEARCH.md)) |
 
 ## Build
 
@@ -100,6 +101,7 @@ app/              Android app module (Java, no runtime dependencies)
 docs/             Project context, protocol notes, changelogs, ride notes, release checksums
 scripts/          install.sh: back up the phone database and install the debug build
 tools/            ride_data_server.py: MCP server and localhost API over the phone's ride data
+                  btsnoop_nav.py: decodes TVS Connect's navigation frames from a Bluetooth snoop log
 legacy/v0.5/      Earlier v0.5 Bluetooth experiment app, kept for reference
 ```
 

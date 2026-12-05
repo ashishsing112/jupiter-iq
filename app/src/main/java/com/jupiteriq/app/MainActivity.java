@@ -76,8 +76,9 @@ public class MainActivity extends Activity {
         root.addView(totals, totalsParams);
 
         LinearLayout actions = new LinearLayout(this);
-        actions.addView(button("Ride history", () -> startActivity(new Intent(this, HistoryActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
+        actions.addView(button("History", () -> startActivity(new Intent(this, HistoryActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
         actions.addView(button("Fuel", () -> startActivity(new Intent(this, FuelActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
+        actions.addView(button("Navigate", () -> startActivity(new Intent(this, NavigateActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2); actionParams.topMargin = Ui.dp(this, 10);
         root.addView(actions, actionParams);
         root.addView(button("More: backup, settings, diagnostics", () -> startActivity(new Intent(this, MoreActivity.class))));

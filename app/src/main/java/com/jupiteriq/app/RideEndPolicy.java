@@ -10,7 +10,9 @@ public final class RideEndPolicy {
 
     private RideEndPolicy() {}
 
-    public static String signalLossReason(long gpsAgeMs, boolean bleConnected, long bothUnavailableMs) {
+    /** @param scooterSpeedLive the speedometer is streaming, so the scooter itself shows whether the ride goes on */
+    public static String signalLossReason(long gpsAgeMs, boolean bleConnected, long bothUnavailableMs, boolean scooterSpeedLive) {
+        if (scooterSpeedLive) return null;
         if (gpsAgeMs >= GPS_ONLY_OUTAGE_STOP_MS) return "gps_unavailable_timeout";
         if (!bleConnected && gpsAgeMs >= GPS_STALE_MS && bothUnavailableMs >= BOTH_SIGNALS_UNAVAILABLE_STOP_MS) {
             return "gps_and_ble_unavailable";

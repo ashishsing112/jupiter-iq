@@ -4,15 +4,21 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 # **Jupiter IQ — Master Project Context**
 
-**Last updated:** 3 December 2026\
-**Built version:** `0.14.0-scooter-picker` (installed 3 December 2026)\
-**Version code:** 29 (database schema 8)\
+**Last updated:** 5 December 2026\
+**Built version:** `0.14.1-speedometer-rides` (installed 5 December 2026)\
+**Version code:** 30 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — scooter picker (v0.14.0, installed 3 December 2026)**
+## **Latest update — first measured mileage, and rides from the speedometer (v0.14.1, 5 December 2026)**
+
+Two full-tank fill-ups now give the first measured mileage: **31.7 km/l over 99.0 km, ₹3.22 per km** (28 Nov, 3.32 L, odometer 1230.4 km from a dashboard photo at 17:47; 5 Dec, 3.12 L for ₹318.61 at ₹102.12/L, odometer 1329.4 km from the scooter's data while stopped at the pump 12:21–12:25). The scooter's trip computer claims 38 km/l. Since the fill-up the scooter has reported range 0 km, apparently resetting its estimate after refuelling, which is a lead for fuel-level research.
+
+The same day showed that ride detection waited for GPS fixes: with the phone in power saving, GPS was stale for most of two trips and they went largely unrecorded although the speedometer was live. v0.14.1 feeds the speedometer to ride detection once a second and no longer ends a ride for lack of GPS while the speedometer is live. A replay of that day's speedometer finds both trips. Needs a ride to confirm on the road. See [JUPITER-IQ-v0.14.1-CHANGELOG.md](JUPITER-IQ-v0.14.1-CHANGELOG.md).
+
+## **Earlier update — scooter picker (v0.14.0, installed 3 December 2026)**
 
 Monitoring no longer has to look for the built-in address `9A:3E:C9:64:E0:58`. More → Choose scooter scans for 15 seconds with monitoring off, lists likely scooters first (TVS service advertised, or a TVS/Jupiter/Ntorq/SmartXonnect name), and saves the tapped device as the scooter; Switch back returns to the previous one. All scooters share one history, and the decoding has only been checked on the original scooter. The phone's Bluetooth log shows the original scooter advertises as `TVSNT0GES5291` (once `TVSHD0GES5291`) and is not paired: the app connects without pairing. Scanning and listing were checked on the phone; seeing the scooter in the list was not, because it was out of range. See [JUPITER-IQ-v0.14.0-CHANGELOG.md](JUPITER-IQ-v0.14.0-CHANGELOG.md).
 

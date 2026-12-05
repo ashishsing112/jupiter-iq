@@ -49,7 +49,7 @@ public final class RideMonitoringService extends Service implements LocationList
     // Latest scooter readings, and the odometer readings bracketing the current ride.
     private Double nativeOdometerKm, rideNativeStartKm, rideNativeEndKm;
     private Integer nativeSpeedKmh, nativeRangeKm, nativeEconomyKmpl;
-    private long nativeOdometerWall, nativeSpeedWall, rideNativeStartWall, rideNativeEndWall, lastNativePublishElapsed;
+    private long nativeOdometerWall, nativeSpeedWall, rideNativeStartWall, rideNativeEndWall, lastNativePublishElapsed, lastScooterSampleElapsed;
     // Standby: GPS off until the scooter's Bluetooth link appears.
     private boolean gpsActive;
     private long gpsOnElapsed, lastScooterElapsed;
@@ -198,7 +198,8 @@ public final class RideMonitoringService extends Service implements LocationList
         if (rideId == null) return;
 
         boolean locationStale = locationAge >= RideEndPolicy.GPS_STALE_MS;
-        detector.tick(wall, elapsed, locationStale);
+        boolean scooterLive = SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, nativeSpeedKmh, scooterSpeedAge());
+        detector.tick(wall, elapsed, locationStale && !scooterLive);
         if (locationStale && !bleConnected) {
             detector.markPossibleEnd();
             if (bothUnavailableSince == 0) {
@@ -209,7 +210,7 @@ public final class RideMonitoringService extends Service implements LocationList
             bothUnavailableSince = 0;
         }
         long bothUnavailable = bothUnavailableSince == 0 ? 0 : elapsed - bothUnavailableSince;
-        String reason = RideEndPolicy.signalLossReason(locationAge, bleConnected, bothUnavailable);
+        String reason = RideEndPolicy.signalLossReason(locationAge, bleConnected, bothUnavailable, scooterLive);
         if (reason != null && detector.isRiding()) {
             db.addDiagnostic(rideId, "RIDE_END_CANDIDATE", "reason=" + reason + " location_age_ms=" + locationAge + " both_unavailable_ms=" + bothUnavailable);
             detector.stop(wall, reason);
@@ -258,7 +259,8 @@ public final class RideMonitoringService extends Service implements LocationList
             cancelBleStop();
             if (rideId != null && bleSeenDuringRide && !bleConnected) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
         }
-        detector.sample(now, elapsed, rideSpeed);
+        // While the speedometer is live it drives detection from handleNative, fix or no fix.
+        if (!rideSpeedFromScooter) detector.sample(now, elapsed, rideSpeed);
         if (networkFallback) db.addDiagnostic(rideId, "LOCATION_FALLBACK", "network speed used accuracy_m=" + location.getAccuracy());
 
         if (rideId != null) recordRideLocation(location, now, rideSpeed);
@@ -413,6 +415,8 @@ public final class RideMonitoringService extends Service implements LocationList
             nativeSpeedKmh = speed; nativeSpeedWall = now;
             // Frames arrive far more often than GPS fixes, so the ride's top speed is taken from every one.
             if (rideId != null && SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, speed, 0)) maxSpeed = Math.max(maxSpeed, speed / 3.6f);
+            long elapsed = SystemClock.elapsedRealtime();
+            if (elapsed - lastScooterSampleElapsed >= SpeedSource.SCOOTER_SAMPLE_MS) { lastScooterSampleElapsed = elapsed; sampleScooterSpeed(now, elapsed, speed); }
         }
         if (range != null) { nativeRangeKm = range; nativeEconomyKmpl = NativeTelemetry.averageEconomyKmpl(data); }
         Double odometer = NativeTelemetry.odometerKm(data);
@@ -428,6 +432,17 @@ public final class RideMonitoringService extends Service implements LocationList
         }
         long elapsed = SystemClock.elapsedRealtime();
         if (elapsed - lastNativePublishElapsed >= 1_000L) { lastNativePublishElapsed = elapsed; publish(stateLabel()); }
+    }
+
+    /**
+     * Rides start and stop on the speedometer even when GPS has no fix: on 5 Dec 2026 a phone in power saving
+     * lost GPS for most of two trips, and as detection waited for fixes, neither became a ride.
+     */
+    private void sampleScooterSpeed(long now, long elapsed, int speedKmh) {
+        if (!SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, speedKmh, 0)) return;
+        rideSpeedFromScooter = true; rideSpeed = speedKmh / 3.6f;
+        if (rideSpeed > RideDetector.STATIONARY_SPEED_MPS) { lastMovingElapsed = elapsed; cancelBleStop(); }
+        detector.sample(now, elapsed, rideSpeed);
     }
 
     @Override public void onBleSessionStart(String sessionId, long wallMs, long elapsedNanos, String address, String mode) {

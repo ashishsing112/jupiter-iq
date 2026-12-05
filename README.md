@@ -10,7 +10,7 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 
 | Area | State |
 |---|---|
-| Automatic ride start/stop (GPS + Bluetooth link) | Implemented, road validation ongoing |
+| Automatic ride start/stop on the scooter's speedometer, or GPS without it | Implemented (speedometer-driven since v0.14.1), road validation ongoing |
 | Background foreground service with GPS watchdog | Implemented |
 | Ride history with day, week and month totals | Implemented (v0.10.0) |
 | Route map coloured by speed, and speedometer vs GPS chart, per ride | Implemented (v0.10.0), offline with no map tiles |
@@ -21,7 +21,7 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Opt-in TVS phone-status heartbeat | Implemented, road-tested 30 Nov 2026 (v0.7.1) |
 | Scooter odometer, speed, range and fuel economy | Implemented (v0.8.0); odometer, range and economy verified against the dashboard |
 | Ride distance from the scooter odometer, beside GPS | Implemented (v0.8.0) |
-| Fuel mileage (full tank to full tank), cost per km, odometer filled in from the scooter | Implemented (v0.12.0) |
+| Fuel mileage (full tank to full tank), cost per km, odometer filled in from the scooter | Implemented (v0.12.0); first measured 31.7 km/l on 5 Dec 2026 |
 | Ride-focused dashboard with plain-word status and fix-it warnings; settings and tools under More | Implemented (v0.13.0) |
 | Choosing another scooter from a Bluetooth scan | Implemented (v0.14.0); decoding checked on the original scooter only |
 | Navigation, cluster turn-by-turn | Planned |

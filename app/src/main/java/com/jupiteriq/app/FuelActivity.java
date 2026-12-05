@@ -116,7 +116,7 @@ public class FuelActivity extends Activity {
 
     private String guidance(List<FuelLog.Fill> all, FuelLog.Summary s) {
         StringBuilder b = new StringBuilder();
-        if (s.kmPerLitre != null) b.append("Mileage is measured from full tank to full tank: the distance between them over the litres put in. ");
+        if (s.kmPerLitre != null) b.append("Mileage is measured from full tank to full tank: the distance between them over the litres put in.");
         else {
             long fullWithReading = all.stream().filter(f -> f.full() && f.odometerKm != null).count();
             b.append("Mileage is measured between two full-tank fill-ups with odometer readings. ")

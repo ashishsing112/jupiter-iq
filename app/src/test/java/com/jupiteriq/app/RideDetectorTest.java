@@ -38,10 +38,12 @@ public class RideDetectorTest {
     }
 
     @Test public void signalLossPolicyRequiresGracePeriod() {
-        assertNull(RideEndPolicy.signalLossReason(200_000, false, 119_000));
-        assertEquals("gps_and_ble_unavailable", RideEndPolicy.signalLossReason(200_000, false, 120_000));
-        assertNull(RideEndPolicy.signalLossReason(200_000, true, 300_000));
-        assertEquals("gps_unavailable_timeout", RideEndPolicy.signalLossReason(600_000, true, 0));
+        assertNull(RideEndPolicy.signalLossReason(200_000, false, 119_000, false));
+        assertEquals("gps_and_ble_unavailable", RideEndPolicy.signalLossReason(200_000, false, 120_000, false));
+        assertNull(RideEndPolicy.signalLossReason(200_000, true, 300_000, false));
+        assertEquals("gps_unavailable_timeout", RideEndPolicy.signalLossReason(600_000, true, 0, false));
+        // A live speedometer shows whether the ride goes on, however long GPS has been gone.
+        assertNull(RideEndPolicy.signalLossReason(900_000, true, 0, true));
     }
 
     @Test public void shortStopResumesTheSameRide() {

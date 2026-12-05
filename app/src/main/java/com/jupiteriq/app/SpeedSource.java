@@ -8,6 +8,8 @@ package com.jupiteriq.app;
 public final class SpeedSource {
     /** Frames arrive about ten times a second, so an older speed means the link has gone quiet. */
     static final long SCOOTER_SPEED_MAX_AGE_MS = 3_000L;
+    /** How often the speedometer is fed to ride detection: once a second, like a GPS fix. */
+    static final long SCOOTER_SAMPLE_MS = 1_000L;
 
     private SpeedSource() {}
 

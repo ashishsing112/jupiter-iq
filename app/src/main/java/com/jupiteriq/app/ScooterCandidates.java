@@ -11,12 +11,12 @@ final class ScooterCandidates {
         final String address;
         String name;
         int rssi;
-        boolean advertisesTvsService, paired;
+        boolean advertisesScooterService, paired;
 
         Device(String address) { this.address = address.toUpperCase(Locale.ROOT); }
 
         boolean likelyScooter() {
-            if (advertisesTvsService) return true;
+            if (advertisesScooterService) return true;
             String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
             for (String s : SCOOTER_NAMES) if (n.contains(s)) return true;
             return false;
@@ -26,11 +26,11 @@ final class ScooterCandidates {
     private final Map<String, Device> devices = new LinkedHashMap<>();
 
     /** Merges one advertisement: the strongest recent signal wins, and a name or service seen once is kept. */
-    Device add(String address, String name, int rssi, boolean advertisesTvsService, boolean paired) {
+    Device add(String address, String name, int rssi, boolean advertisesScooterService, boolean paired) {
         Device d = devices.computeIfAbsent(address.toUpperCase(Locale.ROOT), Device::new);
         if (name != null && !name.trim().isEmpty()) d.name = name.trim();
         d.rssi = rssi;
-        d.advertisesTvsService |= advertisesTvsService;
+        d.advertisesScooterService |= advertisesScooterService;
         d.paired |= paired;
         return d;
     }
@@ -51,7 +51,7 @@ final class ScooterCandidates {
         if (d.address.equalsIgnoreCase(currentAddress)) b.append("  •  current scooter");
         b.append("\n").append(d.address).append("  •  ").append(signal(d.rssi));
         if (d.paired) b.append("  •  paired");
-        if (d.advertisesTvsService) b.append("  •  TVS service");
+        if (d.advertisesScooterService) b.append("  •  scooter service");
         return b.toString();
     }
 

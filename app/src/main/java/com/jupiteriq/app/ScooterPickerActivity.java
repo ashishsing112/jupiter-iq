@@ -101,8 +101,8 @@ public class ScooterPickerActivity extends Activity {
             ScanRecord record = result.getScanRecord();
             String name = record != null && record.getDeviceName() != null ? record.getDeviceName() : device.getName();
             List<ParcelUuid> services = record == null ? null : record.getServiceUuids();
-            boolean tvs = services != null && services.contains(new ParcelUuid(BleManager.SERVICE));
-            found.add(device.getAddress(), name, result.getRssi(), tvs, device.getBondState() == BluetoothDevice.BOND_BONDED);
+            boolean scooterService = services != null && services.contains(new ParcelUuid(BleManager.SERVICE));
+            found.add(device.getAddress(), name, result.getRssi(), scooterService, device.getBondState() == BluetoothDevice.BOND_BONDED);
             if (!redrawPending) { redrawPending = true; handler.postDelayed(() -> { redrawPending = false; redraw(); }, REDRAW_MS); }
         }
         @Override public void onScanFailed(int error) { scanning = false; status.setText("The scan failed (error " + error + "). Try again."); updateLabels(); }

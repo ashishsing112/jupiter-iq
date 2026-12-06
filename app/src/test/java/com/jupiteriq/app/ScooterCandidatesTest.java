@@ -38,13 +38,13 @@ public class ScooterCandidatesTest {
         assertEquals(1, c.size());
         assertEquals("Ntorq 125", d.name);
         assertEquals(-60, d.rssi);
-        assertTrue(d.advertisesTvsService && d.paired && d.likelyScooter());
+        assertTrue(d.advertisesScooterService && d.paired && d.likelyScooter());
     }
 
     @Test public void labelSaysWhatIsKnown() {
         ScooterCandidates c = new ScooterCandidates();
         ScooterCandidates.Device d = c.add(CURRENT, null, -58, true, true);
-        assertEquals("Unnamed device  •  current scooter\n" + CURRENT + "  •  strong signal  •  paired  •  TVS service", ScooterCandidates.label(d, CURRENT));
+        assertEquals("Unnamed device  •  current scooter\n" + CURRENT + "  •  strong signal  •  paired  •  scooter service", ScooterCandidates.label(d, CURRENT));
         assertEquals("fair signal", ScooterCandidates.signal(-75));
         assertEquals("weak signal", ScooterCandidates.signal(-95));
     }

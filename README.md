@@ -25,7 +25,7 @@ It records rides automatically using GPS, keeps ride history and fuel records, a
 | Ride-focused dashboard with plain-word status and fix-it warnings; settings and tools under More | Implemented (v0.13.0) |
 | Choosing another scooter from a Bluetooth scan | Implemented (v0.14.0); decoding checked on the original scooter only |
 | Navigation: Google Maps directions from the app | Implemented (v0.15.0) |
-| Turn arrows on the scooter's cluster | Researching: message layout known, capture ride next ([notes](docs/JUPITER-IQ-NAVIGATION-RESEARCH.md)) |
+| Turn arrows on the scooter's cluster | Researching: message layout and arrow numbers confirmed by a capture ride; not sent yet ([notes](docs/JUPITER-IQ-NAVIGATION-RESEARCH.md)) |
 
 ## Build
 

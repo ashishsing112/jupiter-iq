@@ -55,12 +55,19 @@ class BtsnoopNavTest(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertEqual(got[0][5], NAV_N)
 
-    def test_log_is_found_inside_a_bug_report(self):
+    def test_both_logs_are_read_from_a_bug_report_oldest_first(self):
         with tempfile.TemporaryDirectory() as d:
             z = os.path.join(d, "bugreport.zip")
             with zipfile.ZipFile(z, "w") as f:
-                f.writestr("FS/data/misc/bluetooth/logs/btsnoop_hci.log", log(record(acl(0x40, b"\x52\x12\x00" + NAV_N))))
-            self.assertEqual(len(list(nav.att_packets(nav.read_log(z)))), 1)
+                f.writestr("FS/data/log/bt/btsnoop_hci.log", log(record(acl(0x40, b"\x52\x12\x00" + NAV_O))))
+                f.writestr("FS/data/log/bt/btsnoop_hci.log.last", log(record(acl(0x40, b"\x52\x12\x00" + NAV_N))))
+                f.writestr("FS/vendor/etc/vintf/manifest/bluetooth_hci.xml", b"<manifest/>")
+            got = [p[5] for raw in nav.read_logs(z) for p in nav.att_packets(raw)]
+            self.assertEqual(got, [NAV_N, NAV_O])
+
+    def test_arrival_status_is_decoded(self):
+        reached = b"\x5b\x63" + b"REACHED".ljust(17, b"\0") + b"\xff"
+        self.assertEqual(nav.decode(reached), "NAV status 'REACHED'")
 
 
 if __name__ == "__main__":

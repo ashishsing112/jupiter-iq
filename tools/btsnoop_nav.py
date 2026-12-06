@@ -32,17 +32,20 @@ ATT_OPS = {0x12: "write-req", 0x52: "write-cmd", 0x1B: "notify", 0x1D: "indicate
 EPOCH_DELTA_US = 0x00DCDDB30F2F8000
 
 
-def read_log(path):
-    """Raw btsnoop bytes from a .log file, or from the btsnoop log inside a bug report .zip."""
+def read_logs(path):
+    """Raw btsnoop logs, oldest first: one .log file, or every btsnoop log inside a bug report .zip.
+
+    Android starts a new log each time Bluetooth restarts and keeps the previous one as btsnoop_hci.log.last,
+    so a ride that ended with Bluetooth being turned off is in the .last file."""
     if zipfile.is_zipfile(path):
         with zipfile.ZipFile(path) as z:
-            names = sorted((n for n in z.namelist() if "btsnoop" in os.path.basename(n) and not n.endswith("/")),
-                           key=lambda n: (not n.endswith("btsnoop_hci.log"), n))
+            names = sorted((n for n in z.namelist() if os.path.basename(n).startswith("btsnoop_hci.log")),
+                           key=lambda n: (not n.endswith(".last"), n))
             if not names:
                 raise SystemExit(f"{path}: no btsnoop log inside. Was the HCI snoop log on, and Bluetooth restarted after?")
-            return z.read(names[0])
+            return [z.read(n) for n in names]
     with open(path, "rb") as f:
-        return f.read()
+        return [f.read()]
 
 
 def records(data):
@@ -106,6 +109,8 @@ def decode(value):
                 f"{value[10]} text line(s), flag 0x{value[11]:02X}")
     if len(value) == 20 and value[:2] == b"\x5b\x4f":
         return "NAV text " + repr(value[2:19].rstrip(b"\0").decode("utf-8", "replace"))
+    if len(value) == 20 and value[:2] == b"\x5b\x63":
+        return "NAV status " + repr(value[2:19].rstrip(b"\0").decode("utf-8", "replace"))
     if len(value) == 20 and value[:2] == b"\x5b\x4a":
         return "phone status (heartbeat)"
     return None
@@ -136,7 +141,8 @@ def main(argv=None):
         p.error("give a log file, or --pull")
     out = io.StringIO()
     count = 0
-    for when, sent, conn, op, handle, value in att_packets(read_log(path)):
+    packets = (p for log in read_logs(path) for p in att_packets(log))
+    for when, sent, conn, op, handle, value in packets:
         meaning = decode(value)
         if a.nav and not (meaning or "").startswith("NAV"):
             continue

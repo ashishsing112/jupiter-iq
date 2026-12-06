@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.17.1-quick-connect` (installed 6 December 2026)\
-**Version code:** 34 (database schema 8)\
+**Built version:** `0.17.2-speedometer-times` (installed 6 December 2026)\
+**Version code:** 35 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — quick connect and the call capture (v0.17.1, 6 December 2026)**
+## **Latest update — ride times from the speedometer (v0.17.2, 6 December 2026)**
+
+A ride with no GPS fix at all (6 Dec evening, ridden on the speedometer) was saved as 0 minutes long with no moving time, because ride times only advanced on GPS fixes. Moving and stationary time now come from fixes and speedometer readings alike (`RideDurations`), the saved ride stays current without GPS, and a signal-loss end uses the last fix or speedometer frame. GPS coverage still counts GPS alone. See [JUPITER-IQ-v0.17.2-CHANGELOG.md](JUPITER-IQ-v0.17.2-CHANGELOG.md).
+
+## **Quick connect and the call capture (v0.17.1, 6 December 2026)**
 
 The evening ride's snoop log showed the scooter ends any link with no write for about 10.9 s, and streams only after the first write. Jupiter IQ's 10 s wait before the first heartbeat lost that race for 4.5 minutes of reconnects. The first heartbeat now goes out 300 ms after subscribing. The same capture holds TVS Connect's incoming-call frames (`5B 43` caller name every 500 ms while ringing, no end frame), now decoded in the protocol spec. See [JUPITER-IQ-v0.17.1-CHANGELOG.md](JUPITER-IQ-v0.17.1-CHANGELOG.md).
 

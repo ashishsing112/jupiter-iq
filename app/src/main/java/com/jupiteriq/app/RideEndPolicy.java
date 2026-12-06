@@ -21,6 +21,14 @@ public final class RideEndPolicy {
     }
 
     /**
+     * Where a ride lost to signal ends: at its last evidence, a GPS fix or a speedometer frame, whichever came later.
+     * On 6 Dec 2026 a ride ridden on the speedometer with no fix at all was saved ending at its own start.
+     */
+    public static long signalLossEnd(long rideStartMs, long lastFixMs, long lastScooterFrameMs) {
+        return Math.max(rideStartMs, Math.max(lastFixMs, lastScooterFrameMs));
+    }
+
+    /**
      * Whether new movement continues the previous ride. Only stops proven by stationary samples
      * qualify: a manual stop is the user's decision, and joining across signal loss would bridge an unknown gap.
      */

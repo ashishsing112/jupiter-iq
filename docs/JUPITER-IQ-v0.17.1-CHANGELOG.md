@@ -24,7 +24,7 @@ The bug report's snoop log explains it:
 
 - **Phone status:** the heartbeats had byte 2 = `00`, because the Phone status switch was still off and the phone and call-log permissions were not granted. The code path is unchanged from v0.17.0.
 - **Incoming call:** TVS Connect's two test calls are decoded in [JUPITER-IQ-BLE-PROTOCOL-SPEC.md](JUPITER-IQ-BLE-PROTOCOL-SPEC.md) ("Incoming call"). The caller name `5B 43` repeats every 500 ms while ringing, and there is no end frame. Jupiter IQ does not send calls yet.
-- **Ride 22 (19:32–20:00):** the phone's GPS gave no fix for 30 minutes. Network fixes kept arriving, so location updates were registered. The ride was stored with 0 km of GPS distance, although the scooter's odometer moved 3.5 km.
+- **Ride 22 (19:32–20:00):** the phone's GPS gave no fix for 30 minutes. Network fixes kept arriving, so location updates were registered. The ride was stored with 0 km of GPS distance, although the scooter's odometer moved 3.5 km, and as 0 minutes long; v0.17.2 fixes the times.
 
 ## Verification
 

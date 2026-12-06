@@ -20,5 +20,6 @@
  <activity android:name=".ScooterPickerActivity" android:exported="false"/>
  <activity android:name=".NavigateActivity" android:exported="false"/>
  <service android:name=".RideMonitoringService" android:exported="false" android:foregroundServiceType="location"/>
+ <service android:name=".MapsNavigationListener" android:exported="true" android:label="Jupiter IQ turn arrows" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
  </application>
 </manifest>

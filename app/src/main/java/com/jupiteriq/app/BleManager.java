@@ -11,7 +11,8 @@ import java.util.*;
 
 /**
  * Observation by default: the only remote write is the standard notification/indication CCCD.
- * When the user opts in, it also sends TVS Connect's {@code 5B 4A} phone-status packet (see {@link StatusPacket}).
+ * When the user opts in, it also sends TVS Connect's {@code 5B 4A} phone-status packet (see {@link StatusPacket}),
+ * and, as a second opt-in, Google Maps' turns as the cluster's navigation frames (see {@link ClusterNavigator}).
  * Finds the scooter with an address-filtered scan, then reconnects after drops with background auto-connect.
  */
 @SuppressLint("MissingPermission")
@@ -36,9 +37,12 @@ public final class BleManager {
     /** The scooter this app was built against; another one is chosen on the scooter screen in More. */
     static final String DEFAULT_ADDRESS = "9A:3E:C9:64:E0:58", PREF_SCOOTER_ADDRESS = "scooter_address";
     public static final String PREF_STATUS_HEARTBEAT = "status_heartbeat_enabled", PREF_OVERSPEED_KMH = "overspeed_limit_kmh";
+    static final String PREF_CLUSTER_NAVIGATION = "cluster_navigation_enabled";
     // v0.5 cadence: passive baseline, then one write per second paced by the write callback.
     private static final long HEARTBEAT_BASELINE_MS = 10_000L, HEARTBEAT_INTERVAL_MS = 1_000L,
             HEARTBEAT_RETRY_MS = 2_000L, HEARTBEAT_CALLBACK_TIMEOUT_MS = 5_000L;
+    // With cluster navigation on, the chain wakes this often so a navigation pair goes out between heartbeats.
+    private static final long NAVIGATION_SLOT_MS = 300L;
 
     private final Context context;
     private final Listener listener;
@@ -53,7 +57,7 @@ public final class BleManager {
     private long packetSequence;
     private long operationSequence;
     private Runnable statusTask;
-    private long statusWrites;
+    private long statusWrites, navigationWrites, lastHeartbeatElapsed;
     // The scooter as last seen in a scan; Android needs a scanned device to auto-connect to a random address.
     private BluetoothDevice lastDevice;
     private Runnable autoConnectRefresh;
@@ -82,6 +86,9 @@ public final class BleManager {
     private SharedPreferences prefs() { return context.getSharedPreferences("jupiter", Context.MODE_PRIVATE); }
     private String target() { return prefs().getString(PREF_SCOOTER_ADDRESS, DEFAULT_ADDRESS); }
     private boolean heartbeatEnabled() { return prefs().getBoolean(PREF_STATUS_HEARTBEAT, false); }
+    private boolean navigationEnabled() { return prefs().getBoolean(PREF_CLUSTER_NAVIGATION, false); }
+    /** Delay to the next write slot after a successful write. */
+    private long nextSlotMs() { return navigationEnabled() && ClusterNavigator.SHARED.pending() ? NAVIGATION_SLOT_MS : HEARTBEAT_INTERVAL_MS; }
     private boolean screenOn() { PowerManager p = context.getSystemService(PowerManager.class); return p != null && p.isInteractive(); }
 
     private void scan() {
@@ -123,7 +130,7 @@ public final class BleManager {
         if (!running || !permitted()) return;
         if (adapter == null || !adapter.isEnabled()) { listener.onState("BLE: Bluetooth is off; retrying"); scheduleReconnect(); return; }
         listener.onState("BLE: connecting"); subscribed = false; connected = false;
-        sessionId = UUID.randomUUID().toString(); packetSequence = 0; operationSequence = 0; statusWrites = 0;
+        sessionId = UUID.randomUUID().toString(); packetSequence = 0; operationSequence = 0; statusWrites = 0; navigationWrites = 0;
         listener.onBleSessionStart(sessionId, System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(), device.getAddress(),
                 heartbeatEnabled() ? "status_heartbeat" : "standard_monitoring");
         String detail = "address=" + device.getAddress() + " bond_state=" + device.getBondState() + " auto_connect=" + autoConnect + " screen_on=" + screenOn();
@@ -224,16 +231,25 @@ public final class BleManager {
             String detail = tx == null ? "tx_missing" : "tx_properties=0x" + Integer.toHexString(tx.getProperties());
             event("STATUS_HEARTBEAT_UNAVAILABLE", detail, null); listener.onDiagnostic("BLE_STATUS_HEARTBEAT", "unavailable " + detail); return;
         }
+        // One write per slot: a navigation frame when one is due, otherwise the heartbeat once a second.
+        long now = SystemClock.elapsedRealtime();
+        byte[] navigation = navigationEnabled() ? ClusterNavigator.SHARED.next(now) : null;
+        if (navigation == null && navigationEnabled() && now - lastHeartbeatElapsed < HEARTBEAT_INTERVAL_MS - NAVIGATION_SLOT_MS / 3) {
+            postStatus(current, NAVIGATION_SLOT_MS, null); return;
+        }
         int overspeed = StatusPacket.clampOverspeed(prefs().getInt(PREF_OVERSPEED_KMH, StatusPacket.DEFAULT_OVERSPEED_KMH));
-        byte[] value = StatusPacket.build(Calendar.getInstance(), overspeed);
+        byte[] value = navigation != null ? navigation : StatusPacket.build(Calendar.getInstance(), overspeed);
         int result = Build.VERSION.SDK_INT >= 33 ? current.writeCharacteristic(tx, value, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) : legacyWriteCharacteristic(current, tx, value);
         listener.onRawPacket(new RawBlePacket(sessionId, ++packetSequence, System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(),
-                "TX", "characteristic_write_no_response", SERVICE.toString(), TX.toString(), null, value, result, "status-" + (++operationSequence)));
-        if (result != BluetoothStatusCodes.SUCCESS) { event("STATUS_WRITE_ENQUEUE_FAILED", "writes=" + statusWrites, result); postStatus(current, HEARTBEAT_RETRY_MS, null); return; }
-        if (++statusWrites == 1) {
+                "TX", "characteristic_write_no_response", SERVICE.toString(), TX.toString(), null, value, result, (navigation != null ? "navigation-" : "status-") + (++operationSequence)));
+        if (result != BluetoothStatusCodes.SUCCESS) { event(navigation != null ? "NAVIGATION_WRITE_ENQUEUE_FAILED" : "STATUS_WRITE_ENQUEUE_FAILED", "writes=" + statusWrites, result); postStatus(current, HEARTBEAT_RETRY_MS, null); return; }
+        if (navigation != null) {
+            if (++navigationWrites == 1) listener.onDiagnostic("BLE_CLUSTER_NAVIGATION", "first_write hex=" + RawBlePacket.hex(value));
+        } else if (++statusWrites == 1) {
             listener.onDiagnostic("BLE_STATUS_HEARTBEAT", "first_write overspeed_kmh=" + overspeed + " hex=" + RawBlePacket.hex(value));
             listener.onState("BLE: status heartbeat active");
         }
+        if (navigation == null) lastHeartbeatElapsed = now;
         // The write callback schedules the next packet; this only fires if that callback never arrives.
         postStatus(current, HEARTBEAT_CALLBACK_TIMEOUT_MS, "STATUS_WRITE_CALLBACK_TIMEOUT");
     }
@@ -312,7 +328,7 @@ public final class BleManager {
             handler.post(() -> {
                 if (current != gatt || !TX.equals(characteristic.getUuid()) || statusTask == null) return;
                 if (status != BluetoothGatt.GATT_SUCCESS) { event("STATUS_WRITE_RESULT", "writes=" + statusWrites, status); postStatus(current, HEARTBEAT_RETRY_MS, null); }
-                else postStatus(current, HEARTBEAT_INTERVAL_MS, null);
+                else postStatus(current, nextSlotMs(), null);
             });
         }
 

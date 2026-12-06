@@ -1,10 +1,12 @@
 # Jupiter IQ navigation research (Phase D)
 
-Started 5 December 2026. Status (6 December 2026): **the message layout is confirmed by a capture ride; nothing is sent to the cluster yet.** The next step is choosing how Jupiter IQ gets turn instructions (see "Then").
+Started 5 December 2026. Status (6 December 2026): **the message layout is confirmed by a capture ride, and v0.16.0 sends Google Maps' turns to the cluster as an opt-in.** It has not been seen on the cluster yet (see "Then").
 
 ## What the app does today
 
-**Dashboard → Navigate** opens Google Maps turn-by-turn in two-wheeler mode (`google.navigation:q=…&mode=l`), with traffic and arrival time, while monitoring records the ride. The last five destinations are kept for one tap and carried in backups. Nothing navigation-related is sent to the scooter.
+**Dashboard → Navigate** opens Google Maps turn-by-turn in two-wheeler mode (`google.navigation:q=…&mode=l`), with traffic and arrival time, while monitoring records the ride. The last five destinations are kept for one tap and carried in backups.
+
+**Navigate → Turn arrows on the scooter** (v0.16.0, opt-in) sends Google Maps' next turn to the cluster in TVS Connect's frames. See [JUPITER-IQ-v0.16.0-CHANGELOG.md](JUPITER-IQ-v0.16.0-CHANGELOG.md).
 
 ## How TVS Connect drives the Jupiter's cluster
 
@@ -82,7 +84,22 @@ What it settled:
 
 ## Then
 
-The plan: Jupiter IQ reads the next turn from Google Maps' navigation notification (distance, instruction, a manoeuvre icon), maps it to these arrows, and sends `5A 4E` + `5B 4F` once a second while the heartbeat runs, then `5B 63` and the clearing pair on arrival. It would be opt-in, like the heartbeat.
+Built in v0.16.0: Jupiter IQ reads the next turn from Google Maps' navigation notification, maps its words to these arrows, and sends `5A 4E` + `5B 4F` once a second while the heartbeat runs, then `5B 63` and the clearing pair on arrival. Next: a ride with it on, noting what the cluster shows, especially for "Continue" (7), U-turns (73) and roundabouts.
 
 - Reading Google Maps' notification needs notification access. It is the only route without a paid routing API.
-- Whether Maps' notification carries enough to pick the arrow (left/right/arrive at least) is the next thing to check, before anything is built.
+
+### Google Maps' navigation notification (checked 6 December 2026)
+
+Two-wheeler navigation started over adb on the S25 Ultra (Google Maps, English). `dumpsys notification --noredact` showed one ongoing notification, `category=navigation`, channel `1_foreground_1`, `ProgressStyle`, with these extras:
+
+| Extra | Example | Gives |
+|---|---|---|
+| `android.title` | `130 m · Turn right onto <road>` | Distance to the turn and the full instruction. The words "left", "right" and so on pick the arrow. |
+| `android.subText` | `Arrive 4:09 pm` | Arrival time, so minutes left. |
+| `android.progressMax`, `android.progress` | `3786`, `1` | The route length in metres and metres done, so distance left is the difference. |
+| `android.ongoingActivityNoti.secondaryInfo` | `<road>` | The road name on its own (Samsung extra). |
+| `android.largeIcon` | 101×101 bitmap | The manoeuvre arrow as a picture. Not needed if the text is parsed. |
+
+So every field of `5A 4E` and `5B 4F` can be filled from the notification: distance to turn, minutes left, distance left, arrow (from the instruction words) and text. Instructions other than "Turn left/right" and arrival (slight turns, U-turns, roundabouts, "Continue", "Head …") still need to be seen on a real ride to pin their wording. Words that aren't recognised can fall back to no arrow, with the text still shown.
+
+Side finding: an ambiguous destination such as "petrol pump" makes `google.navigation:` open a list of results instead of navigating. Picking a result then offered only "Add stop", with no Directions button. A specific address navigated straight away.

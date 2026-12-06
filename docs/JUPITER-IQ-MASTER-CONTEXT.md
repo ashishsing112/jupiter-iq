@@ -4,15 +4,19 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 # **Jupiter IQ — Master Project Context**
 
-**Last updated:** 5 December 2026\
-**Built version:** `0.15.0-navigate` (installed 5 December 2026)\
-**Version code:** 31 (database schema 8)\
+**Last updated:** 6 December 2026\
+**Built version:** `0.16.0-turn-arrows` (installed 6 December 2026)\
+**Version code:** 32 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — Phase D started: Navigate (v0.15.0, 5 December 2026)**
+## **Latest update — Turn arrows on the cluster (v0.16.0, 6 December 2026)**
+
+Navigate → Turn arrows on the scooter (opt-in, off by default) reads Google Maps' navigation notification with a `NotificationListenerService` and sends its next turn to the cluster as `5A 4E` + `5B 4F` once a second, then `5B 63 "REACHED"` and a clearing pair on arrival. It needs notification access, monitoring and the status heartbeat; the frames share the heartbeat's write chain. Arrows: left 0, right 3, arrive 8 (confirmed by the capture ride), U-turn 73 and everything else 7 (not yet checked). Not yet seen on the cluster. See [JUPITER-IQ-v0.16.0-CHANGELOG.md](JUPITER-IQ-v0.16.0-CHANGELOG.md).
+
+## **Phase D started: Navigate (v0.15.0, 5 December 2026)**
 
 Dashboard → Navigate opens Google Maps turn-by-turn in two-wheeler mode and keeps five recent destinations. From the decompiled TVS Connect app, the Jupiter cluster's navigation messages are two 20-byte frames, `5A 4E` (distance to turn, minutes and distance left, arrow ID, flag) and `5B 4F` (17 characters of text). The arrow numbering depends on variant, cluster software and map provider, so nothing is sent to the cluster until a capture ride with TVS Connect navigating shows the real bytes. `tools/btsnoop_nav.py` decodes that capture. See [JUPITER-IQ-NAVIGATION-RESEARCH.md](JUPITER-IQ-NAVIGATION-RESEARCH.md) and [JUPITER-IQ-v0.15.0-CHANGELOG.md](JUPITER-IQ-v0.15.0-CHANGELOG.md).
 

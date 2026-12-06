@@ -13,6 +13,10 @@ These UUIDs came from prior source inspection and v0.5 experiments. The v0.7 rec
 
 The scooter streams telemetry only after it receives the `5B 4A` phone-status packet. In all five active sessions (two v0.5 captures on 27 Nov, three v0.8 sessions on 30 Nov–1 Dec 2026), no frame arrived before the first `5B 4A`, and the first reply came 48–66 ms after it. The standard CCCD write still fails with status 4 and is not required.
 
+**The scooter drops a silent link.** If nothing is written after connecting, the scooter ends the link about 10.9 s later (Android reports `gatt_disconnected_status_19`, remote user terminated). On each new link, before any write, it sends one 18-byte notification (`5A 10 64 01 86 9F 46 64 23 64 96 01 02 64 00 00 2E E0`, no `FF` end); this is not telemetry. TVS Connect writes 30 ms after its CCCD write. Up to v0.17.0, Jupiter IQ waited a 10 s "passive baseline" after the CCCD write before its first `5B 4A`, which landed after that cutoff most of the time.
+
+On 6 December 2026 this cost 4.5 minutes of reconnects (21 links, each dropped at about 11 s, 18:50–18:54 IST) before one link's first heartbeat beat the cutoff. From v0.17.1 the first heartbeat goes out 300 ms after the CCCD write.
+
 ## Frame evidence
 
 | Field | Location | Status | Evidence |
@@ -44,8 +48,14 @@ From TVS Connect's code (`BlePacketsProvider.sendJupiterMobileData`, `BluetoothU
 | 16 | Voice assist | high half status, low half the app's voice-assist setting | `01` |
 | 17 | Find my vehicle | 1 while ringing the scooter | 0 |
 
+**Incoming call (captured 6 December 2026, two test calls with TVS Connect):**
+- **`5B 43` + caller name**, the contact name zero-padded to 17 bytes, e.g. `5B 43 <name> 00 00 FF`. It is sent every 500 ms while the phone rings: 14 writes over 6.8 s and 19 over 9 s in the two calls. In TVS Connect's code it comes from `BleEngine.processingJupiterIncomingCallDataToCluster`: the name (or number without +91), letters, digits and spaces only, others become `X`. With Do Not Disturb set in TVS Connect, the call is rejected instead.
+- **`5A 53 05 00 4A 00 01 01 0A <"Test"> 00… 57 FF`** went out with the first `5B 43` of each call. The scooter echoes it back as `5A 54` with byte 8 zeroed. TVS Connect also sent `5A 53 04 00 4A 00 00 10 05 <"Test"> … 4F FF` right after connecting. Meaning not traced (a settings frame; "Test" may be a name set in TVS Connect).
+- **`5B 5D 2D 00…00 FF`** (`2D` = "-") went out once in each call, 2.7 s and 4.1 s after the call started. Meaning not traced.
+- **Call end:** no end frame. The `5B 43` repeats just stop, and TVS Connect sends a burst of heartbeats with byte 16 alternating `00`/`01`. In the code, answering (`EXTRA_STATE_OFFHOOK`) cancels the caller timer and sends a heartbeat.
+- **Scooter → phone:** neither call produced a call-action notification. The cluster can answer with a call action (1 accept, 2 reject, 3 reject with SMS, 4 voice assistant), handled by `TelephonyUtils.handleCallAcceptRejectAction`, but nothing was pressed in the test.
+
 **Other frames TVS Connect sends a Jupiter (none seen in a capture yet):**
-- **`5B 43` + caller name:** on an incoming call, `BleEngine.processingJupiterIncomingCallDataToCluster` sends the contact name (or number without +91), up to 17 characters. Letters, digits and spaces only; others become `X`. It is repeated on a timer while the phone rings. With Do Not Disturb set in the app, the call is rejected instead. The cluster can answer back with a call action (1 accept, 2 reject, 3 reject with SMS, 4 voice assistant), handled by `TelephonyUtils.handleCallAcceptRejectAction`.
 - **`5B 4C` and `5B 63`:** custom text lines one and two, built the same way (`createMobileToClusterArray`). The capture ride's `5B 63 "REACHED"` was text line two.
 - **`5B 9C`:** WhatsApp, Facebook and Instagram unread counts, from TVS Connect's notification listener. Whether a Jupiter cluster shows these was not traced.
 - Weather, cricket, football and news screens (`sendWeatherScreenAndWeatherData` and others) use TVS's own online services.

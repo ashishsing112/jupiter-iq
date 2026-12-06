@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.17.0-phone-status` (installed 6 December 2026)\
-**Version code:** 33 (database schema 8)\
+**Built version:** `0.17.1-quick-connect` (installed 6 December 2026)\
+**Version code:** 34 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — Phone status on the cluster (v0.17.0, 6 December 2026)**
+## **Latest update — quick connect and the call capture (v0.17.1, 6 December 2026)**
+
+The evening ride's snoop log showed the scooter ends any link with no write for about 10.9 s, and streams only after the first write. Jupiter IQ's 10 s wait before the first heartbeat lost that race for 4.5 minutes of reconnects. The first heartbeat now goes out 300 ms after subscribing. The same capture holds TVS Connect's incoming-call frames (`5B 43` caller name every 500 ms while ringing, no end frame), now decoded in the protocol spec. See [JUPITER-IQ-v0.17.1-CHANGELOG.md](JUPITER-IQ-v0.17.1-CHANGELOG.md).
+
+## **Phone status on the cluster (v0.17.0, 6 December 2026)**
 
 More → Bluetooth intelligence → Phone status on the scooter (opt-in) fills the `5B 4A` heartbeat's phone fields as TVS Connect does: signal bars and battery level (byte 2), unread missed calls (byte 10, needs `READ_CALL_LOG`) and mobile network type (byte 11: 3 = 2G/3G, 4 = LTE, 5 = 5G; needs `READ_PHONE_STATE`), read every 15 s. TVS Connect's other Jupiter frames (incoming caller name `5B 43`, custom text lines `5B 4C`/`5B 63`, social counts `5B 9C`) are listed in the protocol spec; the caller frame needs a capture before it is built. See [JUPITER-IQ-v0.17.0-CHANGELOG.md](JUPITER-IQ-v0.17.0-CHANGELOG.md).
 

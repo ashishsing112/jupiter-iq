@@ -41,8 +41,10 @@ public final class BleManager {
     /** Battery, signal, network type and missed calls in the heartbeat, instead of TVS Connect's empty values. */
     static final String PREF_PHONE_STATUS = "phone_status_enabled";
     private static final long PHONE_STATUS_REFRESH_MS = 15_000L;
-    // v0.5 cadence: passive baseline, then one write per second paced by the write callback.
-    private static final long HEARTBEAT_BASELINE_MS = 10_000L, HEARTBEAT_INTERVAL_MS = 1_000L,
+    // The scooter streams only after the phone's first write and drops a silent link about 11 s after connecting
+    // (6 Dec 2026 capture), so the first heartbeat goes out promptly, as TVS Connect's does; then one write per
+    // second paced by the write callback.
+    private static final long HEARTBEAT_BASELINE_MS = 300L, HEARTBEAT_INTERVAL_MS = 1_000L,
             HEARTBEAT_RETRY_MS = 2_000L, HEARTBEAT_CALLBACK_TIMEOUT_MS = 5_000L;
     // With cluster navigation on, the chain wakes this often so a navigation pair goes out between heartbeats.
     private static final long NAVIGATION_SLOT_MS = 300L;

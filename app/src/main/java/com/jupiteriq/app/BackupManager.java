@@ -27,7 +27,7 @@ final class BackupManager {
     static {
         SETTINGS.put("jupiter", Arrays.asList(BleManager.PREF_STATUS_HEARTBEAT, BleManager.PREF_OVERSPEED_KMH,
                 RideMonitoringService.PREF_GPS_WITH_SCOOTER, RideMonitoringService.PREF_SCOOTER_SPEED, BleManager.PREF_SCOOTER_ADDRESS, Destinations.PREF_RECENT,
-                BleManager.PREF_CLUSTER_NAVIGATION));
+                BleManager.PREF_CLUSTER_NAVIGATION, BleManager.PREF_PHONE_STATUS));
         SETTINGS.put(OdometerActivity.PREFS, Arrays.asList(OdometerActivity.ACTIVE_ID, OdometerActivity.START_KM));
     }
 

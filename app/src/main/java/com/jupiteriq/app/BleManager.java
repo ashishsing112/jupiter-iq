@@ -38,6 +38,9 @@ public final class BleManager {
     static final String DEFAULT_ADDRESS = "9A:3E:C9:64:E0:58", PREF_SCOOTER_ADDRESS = "scooter_address";
     public static final String PREF_STATUS_HEARTBEAT = "status_heartbeat_enabled", PREF_OVERSPEED_KMH = "overspeed_limit_kmh";
     static final String PREF_CLUSTER_NAVIGATION = "cluster_navigation_enabled";
+    /** Battery, signal, network type and missed calls in the heartbeat, instead of TVS Connect's empty values. */
+    static final String PREF_PHONE_STATUS = "phone_status_enabled";
+    private static final long PHONE_STATUS_REFRESH_MS = 15_000L;
     // v0.5 cadence: passive baseline, then one write per second paced by the write callback.
     private static final long HEARTBEAT_BASELINE_MS = 10_000L, HEARTBEAT_INTERVAL_MS = 1_000L,
             HEARTBEAT_RETRY_MS = 2_000L, HEARTBEAT_CALLBACK_TIMEOUT_MS = 5_000L;
@@ -57,7 +60,8 @@ public final class BleManager {
     private long packetSequence;
     private long operationSequence;
     private Runnable statusTask;
-    private long statusWrites, navigationWrites, lastHeartbeatElapsed;
+    private long statusWrites, navigationWrites, lastHeartbeatElapsed, phoneStatusElapsed = Long.MIN_VALUE / 2;
+    private StatusPacket.Phone phoneStatus = StatusPacket.Phone.EMPTY;
     // The scooter as last seen in a scan; Android needs a scanned device to auto-connect to a random address.
     private BluetoothDevice lastDevice;
     private Runnable autoConnectRefresh;
@@ -87,6 +91,16 @@ public final class BleManager {
     private String target() { return prefs().getString(PREF_SCOOTER_ADDRESS, DEFAULT_ADDRESS); }
     private boolean heartbeatEnabled() { return prefs().getBoolean(PREF_STATUS_HEARTBEAT, false); }
     private boolean navigationEnabled() { return prefs().getBoolean(PREF_CLUSTER_NAVIGATION, false); }
+    /** Read every 15 s rather than every heartbeat: the missed-call count is a database query. */
+    private StatusPacket.Phone phoneStatus(long nowElapsed) {
+        if (!prefs().getBoolean(PREF_PHONE_STATUS, false)) return StatusPacket.Phone.EMPTY;
+        if (nowElapsed - phoneStatusElapsed >= PHONE_STATUS_REFRESH_MS) {
+            StatusPacket.Phone fresh = PhoneStatusReader.read(context);
+            if (!fresh.toString().equals(phoneStatus.toString())) event("PHONE_STATUS", fresh.toString(), null);
+            phoneStatus = fresh; phoneStatusElapsed = nowElapsed;
+        }
+        return phoneStatus;
+    }
     /** Delay to the next write slot after a successful write. */
     private long nextSlotMs() { return navigationEnabled() && ClusterNavigator.SHARED.pending() ? NAVIGATION_SLOT_MS : HEARTBEAT_INTERVAL_MS; }
     private boolean screenOn() { PowerManager p = context.getSystemService(PowerManager.class); return p != null && p.isInteractive(); }
@@ -238,7 +252,7 @@ public final class BleManager {
             postStatus(current, NAVIGATION_SLOT_MS, null); return;
         }
         int overspeed = StatusPacket.clampOverspeed(prefs().getInt(PREF_OVERSPEED_KMH, StatusPacket.DEFAULT_OVERSPEED_KMH));
-        byte[] value = navigation != null ? navigation : StatusPacket.build(Calendar.getInstance(), overspeed);
+        byte[] value = navigation != null ? navigation : StatusPacket.build(Calendar.getInstance(), overspeed, phoneStatus(now));
         int result = Build.VERSION.SDK_INT >= 33 ? current.writeCharacteristic(tx, value, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) : legacyWriteCharacteristic(current, tx, value);
         listener.onRawPacket(new RawBlePacket(sessionId, ++packetSequence, System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(),
                 "TX", "characteristic_write_no_response", SERVICE.toString(), TX.toString(), null, value, result, (navigation != null ? "navigation-" : "status-") + (++operationSequence)));

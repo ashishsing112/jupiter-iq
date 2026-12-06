@@ -28,6 +28,28 @@ The scooter streams telemetry only after it receives the `5B 4A` phone-status pa
 
 TVS Connect's `JupiterClusterDataReceiver` also reads fuel level, instantaneous economy, engine RPM, battery voltage and the cluster software version from live frames. Their byte positions are not yet known. The scooter is not known to store ride history; TVS Connect builds rides from live frames while connected.
 
+## Phone-status fields and other phone → cluster frames (6 December 2026)
+
+From TVS Connect's code (`BlePacketsProvider.sendJupiterMobileData`, `BluetoothUtil`, `BaseBleConnectHelperService`, `TelephonyUtils`, `JupiterMobileToCluster`). The heartbeat values were checked against the 174 heartbeats in the 6 Dec capture ride.
+
+**`5B 4A` fields TVS Connect fills.** Jupiter IQ sent them empty until v0.17.0; with Phone status on, it fills signal, battery, missed calls and network type the same way:
+
+| Byte | Field | Encoding | 6 Dec capture |
+|---|---|---|---|
+| 2 high half | Signal bars | `SignalStrength.getLevel()` 0–4, from `TelephonyManager`; 0 with no SIM | 1–4, changing during the ride |
+| 2 low half | Phone battery | `BatteryManager` capacity %: 0–9 → 0, 10–19 → 1, 20–39 → 2, 40–59 → 3, 60–79 → 4, 80–100 → 5 | 3 |
+| 4 | Temperature | °C + 40, from TVS's weather API | `28` (0 °C, no weather) |
+| 10 | Missed calls | Unread missed calls in the call log (`type=3, is_read=0`), capped at 99; needs `READ_CALL_LOG` | 0 |
+| 11 | Network type | 0 none/Wi-Fi, 3 = 2G/3G, 4 = LTE, 5 = 5G (from `getDataNetworkType`; needs `READ_PHONE_STATE`) | 5 |
+| 16 | Voice assist | high half status, low half the app's voice-assist setting | `01` |
+| 17 | Find my vehicle | 1 while ringing the scooter | 0 |
+
+**Other frames TVS Connect sends a Jupiter (none seen in a capture yet):**
+- **`5B 43` + caller name:** on an incoming call, `BleEngine.processingJupiterIncomingCallDataToCluster` sends the contact name (or number without +91), up to 17 characters. Letters, digits and spaces only; others become `X`. It is repeated on a timer while the phone rings. With Do Not Disturb set in the app, the call is rejected instead. The cluster can answer back with a call action (1 accept, 2 reject, 3 reject with SMS, 4 voice assistant), handled by `TelephonyUtils.handleCallAcceptRejectAction`.
+- **`5B 4C` and `5B 63`:** custom text lines one and two, built the same way (`createMobileToClusterArray`). The capture ride's `5B 63 "REACHED"` was text line two.
+- **`5B 9C`:** WhatsApp, Facebook and Instagram unread counts, from TVS Connect's notification listener. Whether a Jupiter cluster shows these was not traced.
+- Weather, cricket, football and news screens (`sendWeatherScreenAndWeatherData` and others) use TVS's own online services.
+
 ## Decoder policy
 
 - Verified fields (odometer, economy, range) may be shown as scooter data. Speed is shown as scooter speed but labelled GPS-correlated in the evidence register.

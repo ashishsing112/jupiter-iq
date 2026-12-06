@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.16.0-turn-arrows` (installed 6 December 2026)\
-**Version code:** 32 (database schema 8)\
+**Built version:** `0.17.0-phone-status` (installed 6 December 2026)\
+**Version code:** 33 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — Turn arrows on the cluster (v0.16.0, 6 December 2026)**
+## **Latest update — Phone status on the cluster (v0.17.0, 6 December 2026)**
+
+More → Bluetooth intelligence → Phone status on the scooter (opt-in) fills the `5B 4A` heartbeat's phone fields as TVS Connect does: signal bars and battery level (byte 2), unread missed calls (byte 10, needs `READ_CALL_LOG`) and mobile network type (byte 11: 3 = 2G/3G, 4 = LTE, 5 = 5G; needs `READ_PHONE_STATE`), read every 15 s. TVS Connect's other Jupiter frames (incoming caller name `5B 43`, custom text lines `5B 4C`/`5B 63`, social counts `5B 9C`) are listed in the protocol spec; the caller frame needs a capture before it is built. See [JUPITER-IQ-v0.17.0-CHANGELOG.md](JUPITER-IQ-v0.17.0-CHANGELOG.md).
+
+## **Turn arrows on the cluster (v0.16.0, 6 December 2026)**
 
 Navigate → Turn arrows on the scooter (opt-in, off by default) reads Google Maps' navigation notification with a `NotificationListenerService` and sends its next turn to the cluster as `5A 4E` + `5B 4F` once a second, then `5B 63 "REACHED"` and a clearing pair on arrival. It needs notification access, monitoring and the status heartbeat; the frames share the heartbeat's write chain. Arrows: left 0, right 3, arrive 8 (confirmed by the capture ride), U-turn 73 and everything else 7 (not yet checked). Not yet seen on the cluster. See [JUPITER-IQ-v0.16.0-CHANGELOG.md](JUPITER-IQ-v0.16.0-CHANGELOG.md).
 

@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.17.2-speedometer-times` (installed 6 December 2026)\
-**Version code:** 35 (database schema 8)\
+**Built version:** `0.17.3-switched-off` (installed 7 December 2026)\
+**Version code:** 36 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — ride times from the speedometer (v0.17.2, 6 December 2026)**
+## **Latest update — switched-off rides without GPS (v0.17.3, 7 December 2026)**
+
+The first rides on v0.17.2 confirmed the quick connect (telemetry 1.3–1.4 s after the scooter was found, no drops) and Phone status on the cluster. A ride whose phone lost GPS just after the scooter was switched off was saved as "interrupted": the switched-off ending needed fresh GPS to prove standstill. Now the scooter reading 0 km/h as its link drops counts as standing when GPS is stale. Ride times rewind to the last riding speed, so slow rolling after the end no longer makes moving time longer than the ride. See [JUPITER-IQ-v0.17.3-CHANGELOG.md](JUPITER-IQ-v0.17.3-CHANGELOG.md).
+
+## **Ride times from the speedometer (v0.17.2, 6 December 2026)**
 
 A ride with no GPS fix at all (6 Dec evening, ridden on the speedometer) was saved as 0 minutes long with no moving time, because ride times only advanced on GPS fixes. Moving and stationary time now come from fixes and speedometer readings alike (`RideDurations`), the saved ride stays current without GPS, and a signal-loss end uses the last fix or speedometer frame. GPS coverage still counts GPS alone. See [JUPITER-IQ-v0.17.2-CHANGELOG.md](JUPITER-IQ-v0.17.2-CHANGELOG.md).
 

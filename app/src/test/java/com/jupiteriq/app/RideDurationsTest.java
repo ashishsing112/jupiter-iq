@@ -38,11 +38,43 @@ public class RideDurationsTest {
     @Test public void confirmationAfterTheEndIsTakenBack() {
         RideDurations d = new RideDurations();
         for (long t = 0; t <= 10_000; t += 1_000) d.sample(T + t, t < 4_000 ? 5f : 0f, true);
-        d.dropAfter(T + 4_000, T + 10_000);
+        d.rewindTo(T + 4_000);
         d.extendTo(T + 4_000);
         assertEquals(4_000, d.movingMs);
         assertEquals(0, d.stationaryMs);
         assertEquals(0, d.gpsGapMs(T, T + 4_000));
+    }
+
+    /** 7 Dec 2026, ride 24: after the last riding speed the scooter rolled at walking pace before it was switched off. */
+    @Test public void slowRollingAfterTheLastRidingSpeedIsNotCounted() {
+        RideDurations d = new RideDurations();
+        for (long t = 0; t <= 3_000; t += 1_000) d.sample(T + t, 5f, false);
+        for (long t = 4_000; t <= 6_000; t += 1_000) d.sample(T + t, 1.0f, false);
+        for (long t = 7_000; t <= 10_000; t += 1_000) d.sample(T + t, 0f, false);
+        assertEquals("before the fix: rolling counted as moving", 7_000, d.movingMs);
+        d.rewindTo(T + 3_000);
+        d.extendTo(T + 3_000);
+        d.capTo(3_000);
+        assertEquals(3_000, d.movingMs);
+        assertEquals(0, d.stationaryMs);
+    }
+
+    @Test public void movingAndStationaryNeverExceedTheRide() {
+        RideDurations d = new RideDurations();
+        d.movingMs = 200_000; d.stationaryMs = 15_000;
+        d.capTo(209_000);
+        assertEquals(9_000, d.stationaryMs);
+        assertEquals(200_000, d.movingMs);
+        d.capTo(150_000);
+        assertEquals(0, d.stationaryMs);
+        assertEquals(150_000, d.movingMs);
+    }
+
+    @Test public void linkLossStandstillFromGpsOrTheSwitchedOffScooter() {
+        assertTrue("fresh GPS standing", RideEndPolicy.standingAfterLinkLoss(5_000, 0f, false));
+        assertFalse("fresh GPS moving", RideEndPolicy.standingAfterLinkLoss(5_000, 6f, true));
+        assertTrue("7 Dec ride 24: GPS stale, scooter read 0 km/h as it went off", RideEndPolicy.standingAfterLinkLoss(34_000, 0f, true));
+        assertFalse("GPS stale and the link dropped while moving: signal-loss rules decide", RideEndPolicy.standingAfterLinkLoss(34_000, 0f, false));
     }
 
     @Test public void stopBetweenTwoPartsIsStationaryNotAGpsGap() {
@@ -85,8 +117,9 @@ public class RideDurationsTest {
                 long end = reason.equals("stationary_timeout") ? detector[0].getLastMovementWallMs()
                         : Math.min(RideEndPolicy.signalLossEnd(ride[0], 0, readings.get(readings.size() - 1)[0] * 1000),
                                    detector[0].getLastMovementWallMs()); // scooter off: no walking afterwards
-                durations.dropAfter(end, t);
+                durations.rewindTo(end);
                 durations.extendTo(end);
+                durations.capTo(end - ride[0]);
                 ride[1] = end; lastReason[0] = reason; lastEnd[0] = end; active[0] = false;
             }
         });

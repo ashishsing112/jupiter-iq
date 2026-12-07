@@ -95,10 +95,11 @@ public final class RideMonitoringService extends Service implements LocationList
         long nowElapsed = SystemClock.elapsedRealtime();
         long locationAge = lastAuthoritativeElapsed == 0 ? Long.MAX_VALUE : nowElapsed - lastAuthoritativeElapsed;
         long stationaryFor = nowElapsed - lastMovingElapsed;
-        if (locationAge <= RideEndPolicy.GPS_STALE_MS && rideSpeed <= RideDetector.STATIONARY_SPEED_MPS && stationaryFor >= BLE_STATIONARY_STOP_MS) {
-            db.addDiagnostic(rideId, "RIDE_END_CANDIDATE", "ble_disconnected stationary_ms=" + stationaryFor + " location_age_ms=" + locationAge);
+        if (!RideEndPolicy.standingAfterLinkLoss(locationAge, rideSpeed, scooterOff.isOff())) return;
+        if (stationaryFor >= BLE_STATIONARY_STOP_MS) {
+            db.addDiagnostic(rideId, "RIDE_END_CANDIDATE", "ble_disconnected stationary_ms=" + stationaryFor + " location_age_ms=" + locationAge + " scooter_off=" + scooterOff.isOff());
             detector.stop(System.currentTimeMillis(), "ble_disconnected_stationary");
-        } else if (locationAge <= RideEndPolicy.GPS_STALE_MS && rideSpeed <= RideDetector.STATIONARY_SPEED_MPS) {
+        } else {
             scheduleBleStationaryStop(Math.max(1_000L, BLE_STATIONARY_STOP_MS - stationaryFor));
         }
     };
@@ -352,8 +353,9 @@ public final class RideMonitoringService extends Service implements LocationList
         }
         // Walking after the scooter was switched off is not part of the ride, however the ride was stopped.
         if (scooterOff.isOff()) estimatedEnd = Math.max(rideStart, Math.min(estimatedEnd, detector.getLastMovementWallMs()));
-        if (stationaryStop || scooterOff.isOff()) durations.dropAfter(estimatedEnd, sessionClosed);
+        if (stationaryStop || scooterOff.isOff()) durations.rewindTo(estimatedEnd);
         durations.extendTo(estimatedEnd);
+        durations.capTo(estimatedEnd - rideStart);
         long gpsGapMs = durations.gpsGapMs(rideStart, estimatedEnd);
         db.addDiagnostic(rideId, "RIDE_STOP", "reason=" + reason + " confidence=" + confidence + " estimated_end_ms=" + estimatedEnd + " session_closed_ms=" + sessionClosed + " distance_m=" + Math.round(distanceM) + " moving_ms=" + durations.movingMs + " stationary_ms=" + durations.stationaryMs + " gps_unavailable_ms=" + gpsGapMs
                 + " scooter_off=" + scooterOff.isOff() + " walk_excluded_m=" + Math.round(heldWalkM));

@@ -21,6 +21,16 @@ public final class RideEndPolicy {
     }
 
     /**
+     * Whether a ride whose scooter link dropped is standing still. Fresh GPS decides when there is one; without it, the
+     * scooter reading 0 km/h as the link dropped does. On 7 Dec 2026 the phone lost GPS half a minute after the scooter
+     * was switched off, so the ride waited for signal loss and was saved as interrupted instead of switched off.
+     */
+    public static boolean standingAfterLinkLoss(long locationAgeMs, float rideSpeedMps, boolean scooterMayBeOff) {
+        if (locationAgeMs <= GPS_STALE_MS) return rideSpeedMps <= RideDetector.STATIONARY_SPEED_MPS;
+        return scooterMayBeOff;
+    }
+
+    /**
      * Where a ride lost to signal ends: at its last evidence, a GPS fix or a speedometer frame, whichever came later.
      * On 6 Dec 2026 a ride ridden on the speedometer with no fix at all was saved ending at its own start.
      */

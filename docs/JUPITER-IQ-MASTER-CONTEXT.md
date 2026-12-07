@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.17.3-switched-off` (installed 7 December 2026)\
-**Version code:** 36 (database schema 8)\
+**Built version:** `0.18.0-always-monitoring` (installed 7 December 2026)\
+**Version code:** 37 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — switched-off rides without GPS (v0.17.3, 7 December 2026)**
+## **Latest update — monitoring always on (v0.18.0, 7 December 2026)**
+
+Opening the app turns monitoring on. Its switch moved from the dashboard to More → Riding, and the notification lost its Stop action, after a mid-trip mis-tap on "Turn off monitoring" stopped both the ride and the turn arrows. See [JUPITER-IQ-v0.18.0-CHANGELOG.md](JUPITER-IQ-v0.18.0-CHANGELOG.md).
+
+## **Switched-off rides without GPS (v0.17.3, 7 December 2026)**
 
 The first rides on v0.17.2 confirmed the quick connect (telemetry 1.3–1.4 s after the scooter was found, no drops) and Phone status on the cluster. A ride whose phone lost GPS just after the scooter was switched off was saved as "interrupted": the switched-off ending needed fresh GPS to prove standstill. Now the scooter reading 0 km/h as its link drops counts as standing when GPS is stale. Ride times rewind to the last riding speed, so slow rolling after the end no longer makes moving time longer than the ride. See [JUPITER-IQ-v0.17.3-CHANGELOG.md](JUPITER-IQ-v0.17.3-CHANGELOG.md).
 

@@ -15,7 +15,7 @@ public class MoreActivity extends Activity {
     private static final int EXPORT_REQUEST = 11, BACKUP_REQUEST = 13, RESTORE_REQUEST = 14;
     private final ZoneId zone = ZoneId.systemDefault();
     private TextView lastBackup;
-    private Button gpsMode, speedSource;
+    private Button monitoring, gpsMode, speedSource;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -32,6 +32,7 @@ public class MoreActivity extends Activity {
         root.addView(button("Export all data (JSON)", this::beginExport));
 
         root.addView(caption("RIDING"));
+        monitoring = button("", this::toggleMonitoring); root.addView(monitoring);
         gpsMode = button("", this::toggleGpsMode); root.addView(gpsMode);
         speedSource = button("", this::toggleSpeedSource); root.addView(speedSource);
         root.addView(button("Battery and background settings", this::openBatterySettings));
@@ -42,7 +43,7 @@ public class MoreActivity extends Activity {
         root.addView(button("Trip A distance check", () -> startActivity(new Intent(this, OdometerActivity.class))));
 
         root.addView(caption("ABOUT"));
-        root.addView(Ui.text(this, "Leave monitoring on: rides start by themselves when the scooter switches on, and GPS sleeps while it is off. "
+        root.addView(Ui.text(this, "Monitoring turns on whenever Jupiter IQ opens: rides start by themselves when the scooter switches on, and GPS sleeps while it is off. "
                 + "With Bluetooth and the status heartbeat on, speed, odometer, range and economy come from the scooter; GPS records the route. "
                 + "Every app-visible Bluetooth payload is preserved before decoding. Nothing leaves the phone unless you export or back it up.", 13, Ui.SECONDARY));
         root.addView(Ui.text(this, "Jupiter IQ " + Ui.version(this) + "  •  database schema " + RideDatabase.SCHEMA_VERSION, 13, Ui.SECONDARY));
@@ -55,8 +56,16 @@ public class MoreActivity extends Activity {
         long last = prefs().getLong(PREF_LAST_BACKUP_MS, 0);
         lastBackup.setText(last <= 0 ? "No backup made on this phone yet." : "Last backup: " + RideHistory.dayInSentence(last, System.currentTimeMillis(), zone) + " at " + RideHistory.clock(last, zone)
                 + ". Keep a copy off the phone too.");
+        monitoring.setText(Monitoring.isOn(this) ? "Monitoring: on (rides record by themselves)" : "Monitoring: off until Jupiter IQ is next opened");
         gpsMode.setText(prefs().getBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER, true) ? "GPS: only while scooter is on" : "GPS: always on while monitoring");
         speedSource.setText(prefs().getBoolean(RideMonitoringService.PREF_SCOOTER_SPEED, true) ? "Speed: scooter speedometer (GPS if not connected)" : "Speed: GPS");
+    }
+
+    private void toggleMonitoring() {
+        if (Monitoring.isOn(this)) Monitoring.stop(this);
+        else if (Monitoring.hasPermissions(this)) Monitoring.start(this);
+        else message("Permissions needed", "Monitoring needs Bluetooth, precise location and notifications. Open Jupiter IQ from its icon to grant them.");
+        updateLabels();
     }
 
     private void toggleGpsMode() { flip(RideMonitoringService.PREF_GPS_WITH_SCOOTER); }
@@ -75,7 +84,7 @@ public class MoreActivity extends Activity {
 
     private void beginRestore() {
         if (prefs().getBoolean("monitoring", false)) {
-            message("Turn off monitoring first", "Restoring replaces the ride database, so monitoring must be off while it happens. Turn it off on the dashboard, restore, then turn it back on.");
+            message("Turn off monitoring first", "Restoring replaces the ride database, so monitoring must be off while it happens. Turn it off above under Riding, then restore. Opening Jupiter IQ again turns it back on.");
             return;
         }
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), RESTORE_REQUEST);

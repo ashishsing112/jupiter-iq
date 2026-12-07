@@ -507,14 +507,16 @@ public final class RideMonitoringService extends Service implements LocationList
         return m == null || m.getAdapter() == null || !m.getAdapter().isEnabled();
     }
 
+    /**
+     * No Stop action: on 7 Dec 2026 monitoring was stopped by mistake mid-trip and the turn arrows stopped with it.
+     * Monitoring is turned off in More.
+     */
     private Notification notification(String text) {
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent content = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Intent stop = new Intent(this, RideMonitoringService.class).setAction(ACTION_STOP);
-        PendingIntent stopPi = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentTitle("Jupiter IQ monitoring").setContentText(text).setContentIntent(content)
-                .setOngoing(true).addAction(new Notification.Action.Builder(null, "Stop", stopPi).build()).build();
+                .setOngoing(true).build();
     }
 
     private void createChannel() {

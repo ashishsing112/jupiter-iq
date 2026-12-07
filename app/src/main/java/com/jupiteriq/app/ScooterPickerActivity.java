@@ -60,7 +60,7 @@ public class ScooterPickerActivity extends Activity {
 
     private void scan() {
         if (prefs().getBoolean("monitoring", false)) {
-            message("Turn off monitoring first", "Monitoring holds the connection to the current scooter, so the scan cannot see it. Turn monitoring off on the dashboard, choose here, then turn it back on.");
+            message("Turn off monitoring first", "Monitoring holds the connection to the current scooter, so the scan cannot see it. Turn monitoring off in More under Riding, choose here, then open Jupiter IQ again to turn it back on.");
             return;
         }
         if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED

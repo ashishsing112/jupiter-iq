@@ -8,7 +8,7 @@ import android.widget.*;
 
 /** Small view helpers shared by the app's screens. */
 final class Ui {
-    static final int SECONDARY = 0xFF9AA5B1;
+    static final int SECONDARY = 0xFF8C95A6;
     // The Mix look (7 Dec 2026 redesign): dark ground, and each accent has one job. Teal is live and riding, coral is
     // streaks and achievements, lime is milestones and money, amber is problems.
     static final int BG = 0xFF0D1017, CARD = 0xFF161B24, CARD_HI = 0xFF1D2430, BAR = 0xFF2A3240, INK = 0xFFF2F4F8, MUTED = 0xFF8C95A6,
@@ -26,12 +26,49 @@ final class Ui {
         try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception e) { return "unknown"; }
     }
 
-    /** A softly lighter rounded panel behind a group of views. */
+    /** A rounded card behind a group of views. */
     static void card(View v) {
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(0x14FFFFFF); bg.setCornerRadius(dp(v.getContext(), 12));
-        v.setBackground(bg);
-        int pad = dp(v.getContext(), 14); v.setPadding(pad, dp(v.getContext(), 8), pad, dp(v.getContext(), 8));
+        v.setBackground(rounded(v.getContext(), CARD, 22));
+        int pad = dp(v.getContext(), 16); v.setPadding(pad, dp(v.getContext(), 12), pad, dp(v.getContext(), 12));
+    }
+
+    /** A screen's heading: big and heavy, in sentence case. */
+    static TextView title(Context c, String s) { TextView t = number(c, s, 32, INK); t.setIncludeFontPadding(true); return t; }
+
+    /**
+     * The frame every main screen shares: the page scrolls above, and for the four tab screens the tab bar stays at
+     * the bottom. {@code activeTab} -1 leaves the bar out.
+     */
+    static View screen(android.app.Activity a, View content, int activeTab) {
+        LinearLayout frame = column(a); frame.setBackgroundColor(BG);
+        padForSystemBars(frame, dp(a, 20));
+        ScrollView scroll = new ScrollView(a); scroll.setVerticalScrollBarEnabled(false); scroll.addView(content);
+        frame.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (activeTab >= 0) frame.addView(navBar(a, activeTab), below(a, 12));
+        return frame;
+    }
+
+    /**
+     * Home, History, Navigate, More. Home is the bottom of the back stack, so moving between the other three replaces
+     * the screen instead of piling them up.
+     */
+    static View navBar(android.app.Activity a, int active) {
+        LinearLayout bar = box(row(a), CARD, 999, 6);
+        String[] names = {"Home", "History", "Navigate", "More"};
+        Class<?>[] targets = {MainActivity.class, HistoryActivity.class, NavigateActivity.class, MoreActivity.class};
+        for (int i = 0; i < names.length; i++) {
+            TextView tab = label(a, names[i], 14, i == active ? BG : MUTED); tab.setGravity(Gravity.CENTER);
+            if (i == active) { tab.setTypeface(NUMBERS); tab.setBackground(rounded(a, INK, 999)); }
+            final int index = i; final Class<?> target = targets[i];
+            if (i != active) tab.setOnClickListener(v -> {
+                if (index == 0) a.startActivity(new android.content.Intent(a, target).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                else a.startActivity(new android.content.Intent(a, target));
+                if (!(a instanceof MainActivity)) a.finish();
+            });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(a, 48), 1); if (i > 0) p.leftMargin = dp(a, 4);
+            bar.addView(tab, p);
+        }
+        return bar;
     }
 
     static android.graphics.drawable.GradientDrawable rounded(Context c, int colour, float radiusDp) {
@@ -111,7 +148,7 @@ final class Ui {
     /** A small grey caption above a larger value. */
     static LinearLayout stat(Context c, String caption, CharSequence value) {
         LinearLayout box = new LinearLayout(c); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(0, dp(c, 8), dp(c, 8), dp(c, 8));
-        box.addView(text(c, caption, 11, SECONDARY)); box.addView(text(c, value, 17, 0));
+        box.addView(label(c, caption, 12, MUTED)); TextView v = number(c, value, 20, INK); v.setPadding(0, dp(c, 4), 0, 0); box.addView(v);
         return box;
     }
 

@@ -22,24 +22,21 @@ public class NavigateActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        Ui.padForSystemBars(root, Ui.dp(this, 16));
-        scroll.addView(root);
-        root.addView(Ui.text(this, "NAVIGATE", 25, 0));
+        root.addView(Ui.title(this, "Navigate"));
         monitoring = Ui.text(this, "", 13, Ui.SECONDARY); monitoring.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6)); root.addView(monitoring);
 
         destination = new EditText(this); destination.setHint("Where to? Place, address or area");
         destination.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS); destination.setImeOptions(EditorInfo.IME_ACTION_GO);
         destination.setOnEditorActionListener((v, action, event) -> { go(destination.getText().toString()); return true; });
         root.addView(destination);
-        Button start = new Button(this); start.setText("Start in Google Maps"); start.setOnClickListener(v -> go(destination.getText().toString())); root.addView(start);
+        Button start = new Button(this); start.setText("Start in Google Maps"); start.setBackground(Ui.rounded(this, Ui.TEAL, 18)); start.setTextColor(Ui.ON_TEAL); start.setTypeface(Ui.NUMBERS); start.setOnClickListener(v -> go(destination.getText().toString())); root.addView(start);
 
         LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL); Ui.card(card);
         LinearLayout.LayoutParams cardSpace = new LinearLayout.LayoutParams(-1, -2); cardSpace.topMargin = Ui.dp(this, 16);
         card.addView(Ui.text(this, "TURN ARROWS ON THE SCOOTER", 11, Ui.SECONDARY));
         arrowsStatus = Ui.text(this, "", 15, 0); arrowsStatus.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4)); card.addView(arrowsStatus);
-        arrows = new Button(this); arrows.setOnClickListener(v -> editArrows()); card.addView(arrows);
+        arrows = new Button(this); arrows.setOnClickListener(v -> editArrows()); arrows.setBackground(Ui.rounded(this, Ui.CARD_HI, 16)); card.addView(arrows);
         root.addView(card, cardSpace);
 
         TextView caption = Ui.text(this, "RECENT", 11, Ui.SECONDARY); caption.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 2)); root.addView(caption);
@@ -47,7 +44,7 @@ public class NavigateActivity extends Activity {
 
         root.addView(Ui.text(this, "\nDirections open in Google Maps in two-wheeler mode, with traffic and arrival time. "
                 + "Use a specific place or address: a general search such as \"petrol pump\" opens a list in Maps instead of directions.", 13, Ui.SECONDARY));
-        setContentView(scroll);
+        setContentView(Ui.screen(this, root, 2));
     }
 
     @Override protected void onResume() {

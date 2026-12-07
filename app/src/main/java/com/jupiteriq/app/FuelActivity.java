@@ -24,11 +24,8 @@ public class FuelActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         db = new RideDatabase(this);
-        ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        Ui.padForSystemBars(root, Ui.dp(this, 16));
-        scroll.addView(root);
-        root.addView(Ui.text(this, "FUEL", 25, 0));
+        root.addView(Ui.title(this, "Fuel"));
         summary = new LinearLayout(this); summary.setOrientation(LinearLayout.VERTICAL); root.addView(summary);
 
         root.addView(caption("ADD A FILL-UP"));
@@ -37,11 +34,11 @@ public class FuelActivity extends Activity {
         fullTank = new CheckBox(this); fullTank.setText("Filled to a full tank");
         notes = new EditText(this); notes.setHint("Notes (optional)");
         root.addView(litres); root.addView(cost); root.addView(odometer); root.addView(odometerHint); root.addView(fullTank); root.addView(notes);
-        Button save = new Button(this); save.setText("Save fill-up"); save.setOnClickListener(v -> add()); root.addView(save);
+        Button save = new Button(this); save.setText("Save fill-up"); save.setBackground(Ui.rounded(this, Ui.LIME, 18)); save.setTextColor(Ui.ON_LIME); save.setTypeface(Ui.NUMBERS); save.setOnClickListener(v -> add()); root.addView(save);
 
         root.addView(caption("FILL-UPS"));
         fills = new LinearLayout(this); fills.setOrientation(LinearLayout.VERTICAL); root.addView(fills);
-        setContentView(scroll);
+        setContentView(Ui.screen(this, root, -1));
         prefillOdometer();
         refresh();
     }

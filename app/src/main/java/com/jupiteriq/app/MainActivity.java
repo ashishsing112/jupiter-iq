@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         riding = buildRiding(); riding.setVisibility(View.GONE); content.addView(riding);
         ScrollView scroll = new ScrollView(this); scroll.setVerticalScrollBarEnabled(false); scroll.addView(content);
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        screen.addView(navBar(), Ui.below(this, 12));
+        screen.addView(Ui.navBar(this, 0), Ui.below(this, 12));
         setContentView(screen);
         // Only on a fresh launch: coming back from More must not undo the switch turned off there.
         if (state == null) turnOnMonitoring();
@@ -286,21 +286,6 @@ public class MainActivity extends Activity {
         boolean live = scooter.equals("Scooter connected");
         chipText.setText(live ? (ridingShown ? "Scooter live" : "Scooter on") : scooter.equals("Looking for the scooter") ? "Scooter off" : scooter);
         chipDot.setBackground(Ui.rounded(this, live ? Ui.TEAL : isMonitoring() ? 0xFF5B6575 : Ui.AMBER, 4));
-    }
-
-    private View navBar() {
-        LinearLayout bar = Ui.box(Ui.row(this), Ui.CARD, 999, 6);
-        String[] names = {"Home", "History", "Navigate", "More"};
-        Class<?>[] targets = {null, HistoryActivity.class, NavigateActivity.class, MoreActivity.class};
-        for (int i = 0; i < names.length; i++) {
-            TextView tab = Ui.label(this, names[i], 14, i == 0 ? Ui.BG : Ui.MUTED); tab.setGravity(Gravity.CENTER);
-            if (i == 0) { tab.setTypeface(Ui.NUMBERS); tab.setBackground(Ui.rounded(this, Ui.INK, 999)); }
-            Class<?> target = targets[i];
-            if (target != null) tab.setOnClickListener(v -> startActivity(new Intent(this, target)));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1); if (i > 0) p.leftMargin = Ui.dp(this, 4);
-            bar.addView(tab, p);
-        }
-        return bar;
     }
 
     /** Shows only what is wrong now, each with the tap that fixes it. Rebuilt only when the set of problems changes. */

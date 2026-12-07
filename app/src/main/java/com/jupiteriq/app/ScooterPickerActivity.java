@@ -35,7 +35,7 @@ public class ScooterPickerActivity extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         Ui.padForSystemBars(root, Ui.dp(this, 16));
         scroll.addView(root);
-        root.addView(Ui.text(this, "SCOOTER", 25, 0));
+        root.addView(Ui.title(this, "Scooter"));
         current = Ui.text(this, "", 15, 0); current.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8)); root.addView(current);
         root.addView(Ui.text(this, "Switch the scooter on, keep it close, and scan. Scooters are listed first. "
                 + "Your rides, fuel and history stay as they are: the app keeps one history, shared by every scooter you use it with.", 13, Ui.SECONDARY));

@@ -11,10 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Rides grouped by day under totals for today, this week, this month and all time. Tap a ride for its route. */
+/**
+ * Rides grouped by day under totals for today, this week, this month and all time, each ride a card with its route.
+ * A ride says how it ended only when something went wrong. Tap a ride to see it on Ride saved.
+ */
 public class HistoryActivity extends Activity {
     private RideDatabase db;
-    private ListView list;
     private LinearLayout totals;
     private final List<Object> rows = new ArrayList<>();
     private final LruCache<Long, RouteGeometry> routes = new LruCache<>(60);
@@ -23,19 +25,21 @@ public class HistoryActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         db = new RideDatabase(this);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        Ui.padForSystemBars(root, Ui.dp(this, 16));
-        root.addView(Ui.text(this, "RIDE HISTORY", 25, 0));
-        list = new ListView(this); list.setDividerHeight(0);
-        totals = new LinearLayout(this); totals.setOrientation(LinearLayout.VERTICAL); totals.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
-        list.addHeaderView(totals, null, false);
+        LinearLayout frame = Ui.column(this); frame.setBackgroundColor(Ui.BG);
+        Ui.padForSystemBars(frame, Ui.dp(this, 20));
+        ListView list = new ListView(this); list.setDivider(null); list.setVerticalScrollBarEnabled(false); list.setSelector(android.R.color.transparent);
+        LinearLayout head = Ui.column(this);
+        head.addView(Ui.title(this, "History"));
+        totals = Ui.column(this); head.addView(totals, Ui.below(this, 12));
+        list.addHeaderView(head, null, false);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> {
             Object item = parent.getItemAtPosition(position);
-            if (item instanceof RideRecord) startActivity(new Intent(this, RideDetailActivity.class).putExtra(RideDetailActivity.EXTRA_RIDE_ID, ((RideRecord) item).id));
+            if (item instanceof RideRecord) startActivity(new Intent(this, RideSummaryActivity.class).putExtra(RideSummaryActivity.EXTRA_RIDE_ID, ((RideRecord) item).id));
         });
-        root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(root);
+        frame.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        frame.addView(Ui.navBar(this, 1), Ui.below(this, 12));
+        setContentView(frame);
     }
 
     @Override protected void onResume() { super.onResume(); reload(); }
@@ -46,12 +50,16 @@ public class HistoryActivity extends Activity {
         List<RideRecord> rides = db.rideRecords();
         long now = System.currentTimeMillis();
         totals.removeAllViews();
-        Ui.statGrid(totals,
-                period("TODAY", RideHistory.totals(rides, RideHistory.startOfDay(now, zone), Long.MAX_VALUE)),
-                period("THIS WEEK", RideHistory.totals(rides, RideHistory.startOfWeek(now, zone), Long.MAX_VALUE)),
-                period("THIS MONTH", RideHistory.totals(rides, RideHistory.startOfMonth(now, zone), Long.MAX_VALUE)),
-                period("ALL TIME", RideHistory.totals(rides, Long.MIN_VALUE, Long.MAX_VALUE)));
-        if (rides.isEmpty()) totals.addView(Ui.text(this, "No rides yet. Leave monitoring on: rides start by themselves when you ride off.", 14, Ui.SECONDARY));
+        LinearLayout first = Ui.row(this), second = Ui.row(this);
+        first.addView(period("Today", RideHistory.totals(rides, RideHistory.startOfDay(now, zone), Long.MAX_VALUE), Ui.TEAL), Ui.share(this, true));
+        first.addView(period("This week", RideHistory.totals(rides, RideHistory.startOfWeek(now, zone), Long.MAX_VALUE), Ui.INK), Ui.share(this, false));
+        second.addView(period("This month", RideHistory.totals(rides, RideHistory.startOfMonth(now, zone), Long.MAX_VALUE), Ui.INK), Ui.share(this, true));
+        second.addView(period("All time", RideHistory.totals(rides, Long.MIN_VALUE, Long.MAX_VALUE), Ui.INK), Ui.share(this, false));
+        totals.addView(first); totals.addView(second, Ui.below(this, 10));
+        if (rides.isEmpty()) {
+            TextView none = Ui.label(this, "No rides yet. Switch on the scooter and ride: rides record by themselves.", 14, Ui.MUTED);
+            none.setPadding(0, Ui.dp(this, 16), 0, 0); totals.addView(none);
+        }
         rows.clear();
         String day = null;
         for (RideRecord r : rides) {
@@ -63,11 +71,11 @@ public class HistoryActivity extends Activity {
         adapter.notifyDataSetChanged();
     }
 
-    private View period(String caption, RideHistory.Totals t) {
-        String sub = t.rides == 0 ? "no rides" : t.rides + (t.rides == 1 ? " ride" : " rides") + (t.movingMs > 0 ? "  •  " + RideHistory.duration(t.movingMs) : "");
-        LinearLayout box = Ui.stat(this, caption, RideHistory.distance(t.km));
-        box.addView(Ui.text(this, sub, 12, Ui.SECONDARY));
-        return box;
+    private View period(String caption, RideHistory.Totals t, int colour) {
+        LinearLayout tile = Ui.tile(this, caption, RideHistory.distance(t.km), Ui.CARD, colour, Ui.MUTED);
+        String sub = t.rides == 0 ? "no rides" : t.rides + (t.rides == 1 ? " ride" : " rides") + (t.movingMs > 0 ? " · " + RideHistory.duration(t.movingMs) : "");
+        TextView s = Ui.label(this, sub, 12, Ui.MUTED); s.setPadding(0, Ui.dp(this, 2), 0, 0); tile.addView(s);
+        return tile;
     }
 
     private RouteGeometry route(long rideId) {
@@ -87,8 +95,9 @@ public class HistoryActivity extends Activity {
         @Override public View getView(int i, View convert, ViewGroup parent) {
             Object item = rows.get(i);
             if (item instanceof String) {
-                TextView t = convert instanceof TextView ? (TextView) convert : Ui.text(HistoryActivity.this, "", 13, Ui.SECONDARY);
-                t.setPadding(0, Ui.dp(HistoryActivity.this, 16), 0, Ui.dp(HistoryActivity.this, 4));
+                TextView t = convert instanceof TextView ? (TextView) convert : Ui.label(HistoryActivity.this, "", 13, Ui.MUTED);
+                t.setPadding(0, Ui.dp(HistoryActivity.this, 20), 0, Ui.dp(HistoryActivity.this, 6));
+                t.setLetterSpacing(0.08f);
                 t.setText(((String) item).toUpperCase(Locale.ROOT));
                 return t;
             }
@@ -98,32 +107,45 @@ public class HistoryActivity extends Activity {
         }
     };
 
-    /** A route thumbnail beside the ride's times, distance and how it ended. */
-    private final class RideRow extends LinearLayout {
+    /** A ride's card: route thumbnail, times and pace, distance, and a note only when something went wrong. */
+    private final class RideRow extends FrameLayout {
         final RouteView thumb = new RouteView(HistoryActivity.this, false);
-        final TextView times = Ui.text(HistoryActivity.this, "", 17, 0), numbers = Ui.text(HistoryActivity.this, "", 14, 0),
-                detail = Ui.text(HistoryActivity.this, "", 12, Ui.SECONDARY);
+        final TextView times = Ui.number(HistoryActivity.this, "", 17, Ui.INK), pace = Ui.label(HistoryActivity.this, "", 13, Ui.MUTED),
+                note = Ui.label(HistoryActivity.this, "", 12, Ui.AMBER), km = Ui.number(HistoryActivity.this, "", 20, Ui.INK);
 
         RideRow() {
             super(HistoryActivity.this);
-            setOrientation(HORIZONTAL); setGravity(Gravity.CENTER_VERTICAL);
-            int pad = Ui.dp(getContext(), 6); setPadding(0, pad, 0, pad);
-            int size = Ui.dp(getContext(), 76);
-            addView(thumb, new LayoutParams(size, size));
-            LinearLayout text = new LinearLayout(getContext()); text.setOrientation(VERTICAL); text.setPadding(Ui.dp(getContext(), 14), 0, 0, 0);
-            text.addView(times); text.addView(numbers); text.addView(detail);
-            addView(text, new LayoutParams(0, -2, 1));
+            setPadding(0, Ui.dp(getContext(), 5), 0, Ui.dp(getContext(), 5));
+            LinearLayout card = Ui.box(Ui.row(getContext()), Ui.CARD, 22, 12); card.setGravity(Gravity.CENTER_VERTICAL);
+            thumb.setInset(8); thumb.setBackground(Ui.rounded(getContext(), Ui.CARD_HI, 16)); thumb.setClipToOutline(true);
+            card.addView(thumb, new LinearLayout.LayoutParams(Ui.dp(getContext(), 56), Ui.dp(getContext(), 56)));
+            LinearLayout words = Ui.column(getContext()); words.setPadding(Ui.dp(getContext(), 14), 0, Ui.dp(getContext(), 8), 0);
+            words.addView(times); pace.setPadding(0, Ui.dp(getContext(), 2), 0, 0); words.addView(pace); words.addView(note);
+            card.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+            card.addView(km);
+            addView(card, new LayoutParams(-1, -2));
         }
 
         void bind(RideRecord r) {
             thumb.setRoute(route(r.id));
-            times.setText(RideHistory.clock(r.startMs, zone) + (r.recording() ? "  •  recording now" : " – " + RideHistory.clock(r.endMs, zone)));
+            times.setText(RideHistory.clock(r.startMs, zone) + (r.recording() ? "" : "–" + RideHistory.clock(r.endMs, zone)));
             String moving = r.legacy() ? RideHistory.duration(r.durationMs) : RideHistory.duration(r.movingMs) + " moving";
-            numbers.setText(String.format(Locale.ROOT, "%s  •  %s  •  max %.0f km/h", RideHistory.distance(r.distanceKm()), moving, r.maxSpeedKmh));
-            String source = r.distanceFromScooter() ? "odometer" : "GPS";
-            detail.setText(r.recording() ? "Distance so far by " + source
-                    : r.legacy() ? "Early recording, before moving time was measured"
-                    : RideHistory.endReason(r.endReason) + "  •  " + source + ("partial".equals(r.scooterStatus) ? "  •  scooter data partial" : ""));
+            pace.setText(String.format(Locale.ROOT, "%s · top %.0f km/h", moving, r.maxSpeedKmh));
+            km.setText(RideHistory.distance(r.distanceKm()));
+            String problem = problem(r);
+            note.setVisibility(problem == null ? GONE : VISIBLE);
+            note.setTextColor(r.recording() ? Ui.TEAL : r.legacy() ? Ui.MUTED : Ui.AMBER);
+            if (problem != null) note.setText(problem);
         }
+    }
+
+    /** What the rider should know about a ride's data, or null when it was recorded cleanly. */
+    static String problem(RideRecord r) {
+        if (r.recording()) return "Recording now";
+        if (r.legacy()) return "Early recording, before moving time was measured";
+        if (r.coveragePct != null && r.coveragePct < 5 && r.distanceFromScooter()) return "No GPS: speedometer only";
+        if ("partial".equals(r.scooterStatus)) return RideHistory.endReason(r.endReason) + " · scooter data partial";
+        if ("interrupted".equals(r.quality)) return "Ended early: " + RideHistory.endReason(r.endReason);
+        return null;
     }
 }

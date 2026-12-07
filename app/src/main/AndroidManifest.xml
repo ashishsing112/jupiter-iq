@@ -12,7 +12,7 @@
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
  <uses-permission android:name="android.permission.READ_CALL_LOG"/>
- <application android:label="Jupiter IQ" android:icon="@drawable/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules">
+ <application android:label="Jupiter IQ" android:icon="@drawable/ic_launcher" android:theme="@style/JupiterIQ" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules">
  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  <activity android:name=".HistoryActivity" android:exported="false"/>
  <activity android:name=".RideDetailActivity" android:exported="false"/>

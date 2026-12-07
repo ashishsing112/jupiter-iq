@@ -5,8 +5,8 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.19.0-mix` (built 7 December 2026)\
-**Version code:** 38 (database schema 8)\
+**Built version:** `0.19.1-mix-everywhere` (installed 7 December 2026)\
+**Version code:** 39 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
@@ -14,7 +14,7 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 ## **Latest update — the Mix redesign (v0.19.0, 7 December 2026)**
 
-The dashboard is redesigned in the "Mix" look chosen on the design canvas: dark ground, rounded cards, heavy figures, and one job per accent (teal live, coral streaks, lime milestones and money, amber problems). Home celebrates the rider's own riding: streak, last 7 days, next odometer milestone, cost per km, last ride. Riding shows the next turn, a speed arc and six tiles. A new Ride saved screen opens when a ride ends. Other screens keep the old look for now. See [JUPITER-IQ-v0.19.0-CHANGELOG.md](JUPITER-IQ-v0.19.0-CHANGELOG.md).
+The dashboard is redesigned in the "Mix" look chosen on the design canvas: dark ground, rounded cards, heavy figures, and one job per accent (teal live, coral streaks, lime milestones and money, amber problems). Home celebrates the rider's own riding: streak, last 7 days, next odometer milestone, cost per km, last ride. Riding shows the next turn, a speed arc and six tiles. A new Ride saved screen opens when a ride ends. See [JUPITER-IQ-v0.19.0-CHANGELOG.md](JUPITER-IQ-v0.19.0-CHANGELOG.md). v0.19.1 carries the look to every screen: an app-wide theme, one tab bar on Home, History, Navigate and More, and History as day-grouped ride cards ([JUPITER-IQ-v0.19.1-CHANGELOG.md](JUPITER-IQ-v0.19.1-CHANGELOG.md)).
 
 ## **Monitoring always on (v0.18.0, 7 December 2026)**
 

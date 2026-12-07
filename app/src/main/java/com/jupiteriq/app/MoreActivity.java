@@ -19,11 +19,8 @@ public class MoreActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        Ui.padForSystemBars(root, Ui.dp(this, 16));
-        scroll.addView(root);
-        root.addView(Ui.text(this, "MORE", 25, 0));
+        root.addView(Ui.title(this, "More"));
 
         root.addView(caption("YOUR DATA"));
         lastBackup = Ui.text(this, "", 13, Ui.SECONDARY); root.addView(lastBackup);
@@ -48,7 +45,7 @@ public class MoreActivity extends Activity {
                 + "With Bluetooth and the status heartbeat on, speed, odometer, range and economy come from the scooter; GPS records the route. "
                 + "Every app-visible Bluetooth payload is preserved before decoding. Nothing leaves the phone unless you export or back it up.", 13, Ui.SECONDARY));
         root.addView(Ui.text(this, "Jupiter IQ " + Ui.version(this) + "  •  database schema " + RideDatabase.SCHEMA_VERSION, 13, Ui.SECONDARY));
-        setContentView(scroll);
+        setContentView(Ui.screen(this, root, 3));
     }
 
     @Override protected void onResume() { super.onResume(); updateLabels(); }

@@ -34,7 +34,7 @@ public class RideDetailActivity extends Activity {
         root.addView(Ui.text(this, when, 15, Ui.SECONDARY));
         // The odometer counts in 0.1 km steps, so it gets one decimal; GPS short rides get two.
         String headline = r.distanceFromScooter() || r.distanceKm() >= 10 ? "%.1f km" : "%.2f km";
-        root.addView(Ui.text(this, String.format(Locale.ROOT, headline, r.distanceKm()), 34, 0));
+        root.addView(Ui.number(this, String.format(Locale.ROOT, headline, r.distanceKm()), 44, Ui.INK));
         root.addView(Ui.text(this, r.distanceFromScooter() ? "Measured by the scooter's odometer" : "Measured by GPS", 13, Ui.SECONDARY));
 
         RouteView map = new RouteView(this, true); map.setRoute(route);

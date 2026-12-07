@@ -43,3 +43,11 @@ On Navigate, the turn-arrows card showed a status sentence and a bare "Turn off"
 - "How it works ›" for the details.
 
 Turning the switch on first says why notification access is needed, then opens the settings screen. Installed by USB on 7 December 2026 (backup `outputs/backups/jupiter-iq-20261207-184503.db`). The switch and the amber "Bluetooth is off" line were checked from a screenshot.
+
+## v0.19.3: live odometer milestone (version code 41)
+
+- **Wording:** "400 m to 1,350 km on the clock" read like slang. It is now "400 m · until your odometer reads 1,350 km".
+- **Live from the scooter:** Home's lime milestone card now updates from every status broadcast while the scooter is connected, instead of only when Home opens.
+- **On Riding:** a lime line under the tiles counts down live from the scooter's odometer. The odometer moves in 0.1 km steps, so it ticks every 100 m.
+- **On Ride saved:** a ride that crossed a milestone gets a lime card, "You passed 1,350 km!" with the next one, from the ride's first and last odometer readings (`RidingStats.milestonePassed`, tested on the next ride's likely 1,349.6 → 1,351.2 and the 7 December 10:21 ride, which passed none).
+- Installed by USB on 7 December 2026 (backup `outputs/backups/jupiter-iq-20261207-184842.db`). The new Home wording was checked from a screenshot. The Riding line and the passed-milestone card need a ride.

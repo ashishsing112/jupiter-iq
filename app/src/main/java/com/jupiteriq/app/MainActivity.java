@@ -24,6 +24,9 @@ public class MainActivity extends Activity {
     private final ZoneId zone = ZoneId.systemDefault();
     private TextView chipText, speed, speedSource, topLine, turnDistance, turnText, turnEta, turnArrow;
     private TextView rideDistance, rideTime, rideRange, rideTop, rideAverage, rideOdometer;
+    // The odometer milestone, on Home's lime card and on Riding's lime line, both kept live from the scooter.
+    private TextView milestoneValue, milestoneLabel, ridingMilestoneValue, ridingMilestoneLabel;
+    private View milestoneFill, ridingMilestone;
     private View chipDot, turnCard;
     private LinearLayout warnings, home, riding;
     private GaugeView gauge;
@@ -38,6 +41,10 @@ public class MainActivity extends Activity {
             updateChip();
             showRiding("Recording ride".equals(rideState));
             if (ridingShown) updateRiding(intent);
+            else {
+                float odo = intent.getFloatExtra("native_odometer_km", -1);
+                if (odo >= 0) bindMilestone(odo);
+            }
             if ("Ride saved".equals(rideState)) {
                 loadRides();
                 // The moment a ride ends is the one to celebrate it, if the rider is looking.
@@ -168,16 +175,26 @@ public class MainActivity extends Activity {
 
     private View milestoneCard(double odometerKm) {
         LinearLayout card = Ui.box(Ui.column(this), Ui.LIME, 24, 16);
-        double next = RidingStats.nextMilestoneKm(odometerKm);
-        card.addView(Ui.number(this, RidingStats.remaining(next - odometerKm), 26, Ui.ON_LIME));
-        TextView t = Ui.label(this, String.format(Locale.ROOT, "to %,.0f km on the clock", next), 14, Ui.ON_LIME);
-        t.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10)); card.addView(t);
+        milestoneValue = Ui.number(this, "", 26, Ui.ON_LIME); card.addView(milestoneValue);
+        milestoneLabel = Ui.label(this, "", 14, Ui.ON_LIME); milestoneLabel.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10)); card.addView(milestoneLabel);
         FrameLayout track = new FrameLayout(this); track.setBackground(Ui.rounded(this, 0x2E10140A, 4));
-        View fill = new View(this); fill.setBackground(Ui.rounded(this, Ui.ON_LIME, 4));
-        track.addView(fill, new FrameLayout.LayoutParams(0, -1));
-        track.post(() -> { fill.getLayoutParams().width = (int) (track.getWidth() * RidingStats.milestoneProgress(odometerKm)); fill.requestLayout(); });
+        milestoneFill = new View(this); milestoneFill.setBackground(Ui.rounded(this, Ui.ON_LIME, 4));
+        track.addView(milestoneFill, new FrameLayout.LayoutParams(0, -1));
         card.addView(track, new LinearLayout.LayoutParams(-1, Ui.dp(this, 8)));
+        track.post(() -> bindMilestone(odometerKm));
         return card;
+    }
+
+    /** Counts down to the next milestone; the scooter's odometer moves in 0.1 km steps, so this ticks every 100 m. */
+    private void bindMilestone(double odometerKm) {
+        double next = RidingStats.nextMilestoneKm(odometerKm);
+        String to = RidingStats.remaining(next - odometerKm), until = String.format(Locale.ROOT, "until your odometer reads %,.0f km", next);
+        if (milestoneValue != null) {
+            milestoneValue.setText(to); milestoneLabel.setText(until);
+            View track = (View) milestoneFill.getParent();
+            milestoneFill.getLayoutParams().width = (int) (track.getWidth() * RidingStats.milestoneProgress(odometerKm)); milestoneFill.requestLayout();
+        }
+        if (ridingMilestone != null) { ridingMilestone.setVisibility(View.VISIBLE); ridingMilestoneValue.setText(to); ridingMilestoneLabel.setText(until); }
     }
 
     private View lastRideCard(RideRecord r, long now) {
@@ -225,6 +242,13 @@ public class MainActivity extends Activity {
         rideTop = addTile(second, "Top", true); rideAverage = addTile(second, "Moving avg", false); rideOdometer = addTile(second, "Odometer", false);
         rideTop.setTextColor(Ui.CORAL);
         r.addView(first, Ui.below(this, 4)); r.addView(second, Ui.below(this, 10));
+
+        LinearLayout milestone = Ui.box(Ui.row(this), Ui.LIME, 20, 14); milestone.setGravity(Gravity.CENTER_VERTICAL);
+        ridingMilestoneValue = Ui.number(this, "", 22, Ui.ON_LIME); milestone.addView(ridingMilestoneValue);
+        ridingMilestoneLabel = Ui.label(this, "", 14, Ui.ON_LIME); ridingMilestoneLabel.setPadding(Ui.dp(this, 10), 0, 0, 0);
+        milestone.addView(ridingMilestoneLabel, new LinearLayout.LayoutParams(0, -2, 1));
+        milestone.setVisibility(View.GONE); ridingMilestone = milestone;
+        r.addView(milestone, Ui.below(this, 10));
         return r;
     }
 
@@ -258,6 +282,7 @@ public class MainActivity extends Activity {
         rideAverage.setText(moving >= 60_000L ? String.format(Locale.ROOT, "%.1f", km / (moving / 3_600_000.0)) : "–");
         float odo = i.getFloatExtra("native_odometer_km", -1);
         rideOdometer.setText(odo >= 0 ? String.format(Locale.ROOT, "%.1f", odo) : "–");
+        if (odo >= 0) bindMilestone(odo);
         updateTurn();
     }
 

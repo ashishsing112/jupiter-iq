@@ -5,8 +5,8 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.19.2-arrows-switch` (installed 7 December 2026)\
-**Version code:** 40 (database schema 8)\
+**Built version:** `0.19.3-live-milestone` (installed 7 December 2026)\
+**Version code:** 41 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\

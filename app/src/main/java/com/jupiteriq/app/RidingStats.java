@@ -68,6 +68,13 @@ final class RidingStats {
         return Math.max(0, Math.min(1, 1 - (next - odometerKm) / MILESTONE_STEP_KM));
     }
 
+    /** The highest milestone a ride crossed between its first and last odometer readings, or null if it crossed none. */
+    static Double milestonePassed(Double startKm, Double endKm) {
+        if (startKm == null || endKm == null || endKm <= startKm) return null;
+        double m = Math.floor(endKm / MILESTONE_STEP_KM) * MILESTONE_STEP_KM;
+        return m > startKm ? m : null;
+    }
+
     /** "400 m" under a kilometre, "12.5 km" above. */
     static String remaining(double km) {
         return km < 1 ? Math.round(km * 1000 / 100.0) * 100 + " m" : String.format(Locale.ROOT, "%.1f km", km);

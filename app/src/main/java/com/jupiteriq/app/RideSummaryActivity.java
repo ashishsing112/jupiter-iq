@@ -69,6 +69,14 @@ public class RideSummaryActivity extends Activity {
         tiles.addView(Ui.tile(this, "Fuel", perKm == null ? "–" : String.format(Locale.ROOT, "≈ ₹%.0f", r.distanceKm() * perKm), Ui.LIME, Ui.ON_LIME, Ui.ON_LIME), Ui.share(this, false));
         content.addView(tiles, Ui.below(this, 16));
 
+        Double passed = RidingStats.milestonePassed(r.odometerStartKm, r.odometerEndKm);
+        if (passed != null) {
+            LinearLayout milestone = Ui.box(Ui.column(this), Ui.LIME, 24, 16);
+            milestone.addView(Ui.number(this, String.format(Locale.ROOT, "You passed %,.0f km!", passed), 24, Ui.ON_LIME));
+            TextView t = Ui.label(this, String.format(Locale.ROOT, "Your odometer rolled past %,.0f km on this ride. Next up: %,.0f km.", passed, passed + RidingStats.MILESTONE_STEP_KM), 14, Ui.ON_LIME);
+            t.setPadding(0, Ui.dp(this, 4), 0, 0); milestone.addView(t);
+            content.addView(milestone, Ui.below(this, 12));
+        }
         if (sameDay.size() > 1) content.addView(dayCard(sameDay, r, now, zone), Ui.below(this, 12));
 
         TextView details = Ui.label(this, "Ride details  ›", 14, Ui.TEAL);

@@ -44,6 +44,11 @@ public class RidingStatsTest {
         assertEquals(0.992, RidingStats.milestoneProgress(1349.6), 1e-9);
         assertEquals("400 m", RidingStats.remaining(1350 - 1349.6));
         assertEquals("12.5 km", RidingStats.remaining(12.5));
+        assertEquals("the next ride from 1,349.6 to 1,351.2 passes 1,350", 1350.0, RidingStats.milestonePassed(1349.6, 1351.2), 1e-9);
+        assertEquals("landing exactly on it counts", 1350.0, RidingStats.milestonePassed(1349.6, 1350.0), 1e-9);
+        assertNull("7 Dec, 10:21 ride: 1,348.1 to 1,349.6", RidingStats.milestonePassed(1348.1, 1349.6));
+        assertNull("starting on a milestone is not passing it", RidingStats.milestonePassed(1350.0, 1351.0));
+        assertNull(RidingStats.milestonePassed(null, 1351.0));
     }
 
     @Test public void costPerKmPrefersMeasuredFillUps() {

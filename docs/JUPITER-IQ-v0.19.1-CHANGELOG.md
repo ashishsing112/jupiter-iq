@@ -33,3 +33,13 @@ v0.19.0 redesigned the dashboard and added Ride saved, but every other screen st
 - Checked from screenshots: History, More and Navigate each show the tab bar with their own tab selected.
 - Fixed after the first look: Navigate's "Turn off" button blended into its card, and History's note read "Ended on gps and scooter lost".
 - **Not checked by screenshot:** Fuel, ride details and the diagnostics screens.
+
+## v0.19.2: turn arrows switch (version code 40)
+
+On Navigate, the turn-arrows card showed a status sentence and a bare "Turn off" button, and the rider couldn't tell what the button was for. The card now reads like a setting:
+- the title "Turn arrows on the scooter" with an **on/off switch**;
+- one plain line: "The next turn from Google Maps shows on your Jupiter's display";
+- a status line: teal when working ("● Ready. Start navigating in Google Maps", "● Showing now: …"), amber with the tap that fixes it when something is missing (notification access, Bluetooth off, status heartbeat, monitoring off);
+- "How it works ›" for the details.
+
+Turning the switch on first says why notification access is needed, then opens the settings screen. Installed by USB on 7 December 2026 (backup `outputs/backups/jupiter-iq-20261207-184503.db`). The switch and the amber "Bluetooth is off" line were checked from a screenshot.

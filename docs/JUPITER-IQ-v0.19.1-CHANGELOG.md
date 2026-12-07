@@ -55,8 +55,7 @@ Turning the switch on first says why notification access is needed, then opens t
 ## v0.19.4: labels that say what they measure (version code 42)
 
 "● top 29.5" under the speed, and the tiles "Top 29.5" and "Moving avg 14.4", gave no unit and no scope. The mock-up's "today's best" was ambiguous too. They now read:
-- "● Top speed this ride: 29.5 km/h" under the speed;
 - "Top km/h", "Avg km/h" and "Odometer km" on the Riding tiles;
 - "Top km/h" and "Avg km/h" on Ride saved.
 
-The mock-up was changed to match. Installed by USB on 7 December 2026 (backup `outputs/backups/jupiter-iq-20261207-185054.db`). Not checked from a screenshot, because the phone's screen was off.
+The top-speed line inside the speed arc was then removed: it was too long for the arc and ran into the ring, and the coral Top km/h tile already explains the coral dot on the arc. The mock-up was changed to match; its top speed is now 36, not below the 32 shown. Installed by USB on 7 December 2026 (backup `outputs/backups/jupiter-iq-20261207-185054.db`). Not checked from a screenshot, because the phone's screen was off.

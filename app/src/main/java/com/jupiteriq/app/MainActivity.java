@@ -22,7 +22,7 @@ import java.util.*;
 public class MainActivity extends Activity {
     private static final int PERMISSION_REQUEST = 10, ENABLE_BLUETOOTH_REQUEST = 12;
     private final ZoneId zone = ZoneId.systemDefault();
-    private TextView chipText, speed, speedSource, topLine, turnDistance, turnText, turnEta, turnArrow;
+    private TextView chipText, speed, speedSource, turnDistance, turnText, turnEta, turnArrow;
     private TextView rideDistance, rideTime, rideRange, rideTop, rideAverage, rideOdometer;
     // The odometer milestone, on Home's lime card and on Riding's lime line, both kept live from the scooter.
     private TextView milestoneValue, milestoneLabel, ridingMilestoneValue, ridingMilestoneLabel;
@@ -233,13 +233,13 @@ public class MainActivity extends Activity {
         LinearLayout middle = Ui.column(this); middle.setGravity(Gravity.CENTER_HORIZONTAL);
         speed = Ui.number(this, "0", 104, Ui.INK); speed.setLetterSpacing(-0.03f); middle.addView(speed);
         speedSource = Ui.label(this, "km/h", 14, Ui.MUTED); middle.addView(speedSource);
-        topLine = Ui.label(this, "", 12, Ui.CORAL); topLine.setPadding(0, Ui.dp(this, 10), 0, 0); middle.addView(topLine);
         dial.addView(middle, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         r.addView(dial, new LinearLayout.LayoutParams(-1, Ui.dp(this, 296)));
 
         LinearLayout first = Ui.row(this), second = Ui.row(this);
         rideDistance = addTile(first, "Distance", true); rideTime = addTile(first, "Time", false); rideRange = addTile(first, "Range", false);
         rideTop = addTile(second, "Top km/h", true); rideAverage = addTile(second, "Avg km/h", false); rideOdometer = addTile(second, "Odometer km", false);
+        // Coral like the dot on the arc, so the tile explains the dot.
         rideTop.setTextColor(Ui.CORAL);
         r.addView(first, Ui.below(this, 4)); r.addView(second, Ui.below(this, 10));
 
@@ -269,7 +269,6 @@ public class MainActivity extends Activity {
         float kmh = scooterSpeed >= 0 ? scooterSpeed : i.getFloatExtra("speed_kmh", 0), top = i.getFloatExtra("max_speed_kmh", 0);
         speed.setText(String.format(Locale.ROOT, "%.0f", kmh));
         speedSource.setText(scooterSpeed >= 0 ? "km/h · speedometer" : "km/h · GPS");
-        topLine.setText(top > 0 ? String.format(Locale.ROOT, "● Top speed this ride: %.1f km/h", top) : "");
         gauge.setSpeed(kmh, top);
         float scooterKm = i.getFloatExtra("ride_native_km", -1);
         double km = scooterKm >= 0 ? scooterKm : i.getFloatExtra("distance_km", 0);

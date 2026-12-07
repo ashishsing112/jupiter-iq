@@ -16,6 +16,7 @@
  <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
  <activity android:name=".HistoryActivity" android:exported="false"/>
  <activity android:name=".RideDetailActivity" android:exported="false"/>
+ <activity android:name=".RideSummaryActivity" android:exported="false"/>
  <activity android:name=".FuelActivity" android:exported="false"/>
  <activity android:name=".MoreActivity" android:exported="false"/>
  <activity android:name=".OdometerActivity" android:exported="false"/>

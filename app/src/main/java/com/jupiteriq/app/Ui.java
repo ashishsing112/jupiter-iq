@@ -9,6 +9,13 @@ import android.widget.*;
 /** Small view helpers shared by the app's screens. */
 final class Ui {
     static final int SECONDARY = 0xFF9AA5B1;
+    // The Mix look (7 Dec 2026 redesign): dark ground, and each accent has one job. Teal is live and riding, coral is
+    // streaks and achievements, lime is milestones and money, amber is problems.
+    static final int BG = 0xFF0D1017, CARD = 0xFF161B24, CARD_HI = 0xFF1D2430, BAR = 0xFF2A3240, INK = 0xFFF2F4F8, MUTED = 0xFF8C95A6,
+            TEAL = 0xFF2EE6C5, ON_TEAL = 0xFF06231E, CORAL = 0xFFFF6B4A, ON_CORAL = 0xFF1A0F0B, LIME = 0xFFC6F24E, ON_LIME = 0xFF10140A,
+            AMBER = 0xFFFFB547;
+    static final android.graphics.Typeface NUMBERS = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL),
+            LABELS = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
 
     private Ui() {}
 
@@ -25,6 +32,67 @@ final class Ui {
         bg.setColor(0x14FFFFFF); bg.setCornerRadius(dp(v.getContext(), 12));
         v.setBackground(bg);
         int pad = dp(v.getContext(), 14); v.setPadding(pad, dp(v.getContext(), 8), pad, dp(v.getContext(), 8));
+    }
+
+    static android.graphics.drawable.GradientDrawable rounded(Context c, int colour, float radiusDp) {
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(colour); bg.setCornerRadius(dp(c, radiusDp)); return bg;
+    }
+
+    /** A rounded block of colour behind a view, padded inside. */
+    static <T extends View> T box(T v, int colour, float radiusDp, float padDp) {
+        v.setBackground(rounded(v.getContext(), colour, radiusDp));
+        int p = dp(v.getContext(), padDp); v.setPadding(p, p, p, p);
+        return v;
+    }
+
+    /** Big heavy figures: speeds, distances, the streak. */
+    static TextView number(Context c, CharSequence s, float sp, int colour) {
+        TextView t = text(c, s, sp, colour); t.setTypeface(NUMBERS); t.setIncludeFontPadding(false); return t;
+    }
+
+    static TextView label(Context c, CharSequence s, float sp, int colour) { TextView t = text(c, s, sp, colour); t.setTypeface(LABELS); return t; }
+
+    static LinearLayout column(Context c) { LinearLayout l = new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); return l; }
+
+    static LinearLayout row(Context c) { LinearLayout l = new LinearLayout(c); l.setOrientation(LinearLayout.HORIZONTAL); return l; }
+
+    /** Width-sharing layout params for a row, with a gap before every cell but the first. */
+    static LinearLayout.LayoutParams share(Context c, boolean first) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1); if (!first) p.leftMargin = dp(c, 10); return p;
+    }
+
+    static LinearLayout.LayoutParams below(Context c, float topDp) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.topMargin = dp(c, topDp); return p;
+    }
+
+    /** A caption over a figure, on its own rounded tile. */
+    static LinearLayout tile(Context c, String caption, CharSequence value, int background, int valueColour, int captionColour) {
+        LinearLayout t = box(column(c), background, 20, 14);
+        t.addView(label(c, caption, 12, captionColour));
+        TextView v = number(c, value, 22, valueColour); v.setPadding(0, dp(c, 4), 0, 0); t.addView(v);
+        return t;
+    }
+
+    /**
+     * Rounded bars with a label under each, one highlighted. Heights follow the square root, so one long day doesn't
+     * flatten the rest.
+     */
+    static LinearLayout bars(Context c, double[] values, String[] labels, int highlight, int highlightColour, float heightDp) {
+        LinearLayout row = row(c); row.setGravity(Gravity.BOTTOM);
+        double max = 0; for (double v : values) max = Math.max(max, v);
+        for (int i = 0; i < values.length; i++) {
+            LinearLayout col = column(c); col.setGravity(Gravity.BOTTOM);
+            View bar = new View(c);
+            int h = Math.max(dp(c, 6), (int) Math.round(max <= 0 ? 0 : Math.sqrt(values[i] / max) * dp(c, heightDp)));
+            bar.setBackground(rounded(c, i == highlight ? highlightColour : BAR, 8));
+            col.addView(bar, new LinearLayout.LayoutParams(-1, h));
+            TextView l = label(c, labels[i], 12, i == highlight ? INK : MUTED); l.setGravity(Gravity.CENTER); l.setPadding(0, dp(c, 6), 0, 0);
+            col.addView(l, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); if (i > 0) p.leftMargin = dp(c, 8);
+            row.addView(col, p);
+        }
+        return row;
     }
 
     static TextView text(Context c, CharSequence s, float sp, int colour) {

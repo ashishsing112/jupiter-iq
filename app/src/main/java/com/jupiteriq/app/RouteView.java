@@ -19,7 +19,7 @@ public final class RouteView extends View {
     private final ScaleGestureDetector scaler;
     private final GestureDetector gestures;
     private RouteGeometry route;
-    private float zoom = 1f, panX, panY;
+    private float zoom = 1f, panX, panY, insetDp = -1;
     private float[] px = new float[0], py = new float[0];
 
     public RouteView(Context context, boolean interactive) {
@@ -42,6 +42,9 @@ public final class RouteView extends View {
             }
         });
     }
+
+    /** Space kept clear around the route, for a view drawn inside rounded corners. */
+    public void setInset(float dp) { insetDp = dp; invalidate(); }
 
     public void setRoute(RouteGeometry route) {
         this.route = route; zoom = 1f; panX = panY = 0;
@@ -66,7 +69,7 @@ public final class RouteView extends View {
             if (interactive) { label.setTextAlign(Paint.Align.CENTER); canvas.drawText("No GPS route was recorded for this ride", getWidth() / 2f, getHeight() / 2f, label); }
             return;
         }
-        float pad = interactive ? dp(28) : dp(6);
+        float pad = insetDp >= 0 ? dp(insetDp) : interactive ? dp(28) : dp(6);
         double spanX = Math.max(route.maxX - route.minX, 0.01), spanY = Math.max(route.maxY - route.minY, 0.01);
         float scale = (float) Math.min((getWidth() - 2 * pad) / spanX, (getHeight() - 2 * pad) / spanY) * zoom;
         float cx = getWidth() / 2f + panX, cy = getHeight() / 2f + panY;

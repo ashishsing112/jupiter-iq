@@ -14,72 +14,64 @@ import java.time.ZoneId;
 import java.util.*;
 
 /**
- * The dashboard: whether rides are being recorded, the ride in progress, today's riding, and the way into history,
- * fuel and everything else. Problems appear only when there is one, each with what to tap to fix it. Opening the app
- * turns monitoring on; its switch is in More.
+ * The dashboard in the Mix look. Between rides it is Home: the riding streak, the last seven days, the next odometer
+ * milestone and the last ride. While a ride records it switches to Riding: the next turn, the speed arc and the ride's
+ * numbers. Problems appear only when there is one, each with what to tap to fix it. Opening the app turns monitoring
+ * on; its switch is in More.
  */
 public class MainActivity extends Activity {
     private static final int PERMISSION_REQUEST = 10, ENABLE_BLUETOOTH_REQUEST = 12;
-    private static final int WARNING = 0xFFFFB74D, PROBLEM = 0xFFEF5350;
     private final ZoneId zone = ZoneId.systemDefault();
-    private TextView status, connection, speed, speedLabel, distance, duration, maxSpeed, scooterLine, lastRide;
-    private LinearLayout warnings, totals;
+    private TextView chipText, speed, speedSource, topLine, turnDistance, turnText, turnEta, turnArrow;
+    private TextView rideDistance, rideTime, rideRange, rideTop, rideAverage, rideOdometer;
+    private View chipDot, turnCard;
+    private LinearLayout warnings, home, riding;
+    private GaugeView gauge;
     private String bleState = "", gpsState = "", warningKey = "";
     private RideRecord latestRide;
+    private boolean ridingShown, resumed;
 
     private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             bleState = String.valueOf(intent.getStringExtra("ble_state")); gpsState = String.valueOf(intent.getStringExtra("gps_state"));
-            status.setText(isMonitoring() ? intent.getStringExtra("ride_state") : "Monitoring is off");
-            connection.setText(DashboardText.connection(bleState, gpsState, isMonitoring()));
-            int scooterSpeed = intent.getIntExtra("native_speed_kmh", -1);
-            if (scooterSpeed >= 0) { speed.setText(String.valueOf(scooterSpeed)); speedLabel.setText("km/h  •  scooter speedometer"); }
-            else { speed.setText(String.format(Locale.ROOT, "%.0f", intent.getFloatExtra("speed_kmh", 0))); speedLabel.setText("km/h  •  GPS"); }
-            float rideScooterKm = intent.getFloatExtra("ride_native_km", -1);
-            distance.setText(rideScooterKm >= 0 ? String.format(Locale.ROOT, "%.1f km", rideScooterKm) : String.format(Locale.ROOT, "%.2f km", intent.getFloatExtra("distance_km", 0)));
-            duration.setText(formatDuration(intent.getLongExtra("duration_ms", 0)));
-            maxSpeed.setText(String.format(Locale.ROOT, "%.0f km/h", intent.getFloatExtra("max_speed_kmh", 0)));
-            scooterLine.setText(scooterSummary(intent));
-            if ("Ride saved".equals(intent.getStringExtra("ride_state"))) loadRides();
+            String rideState = intent.getStringExtra("ride_state");
+            updateChip();
+            showRiding("Recording ride".equals(rideState));
+            if (ridingShown) updateRiding(intent);
+            if ("Ride saved".equals(rideState)) {
+                loadRides();
+                // The moment a ride ends is the one to celebrate it, if the rider is looking.
+                if (resumed && latestRide != null && !latestRide.recording())
+                    startActivity(new Intent(MainActivity.this, RideSummaryActivity.class).putExtra(RideSummaryActivity.EXTRA_RIDE_ID, latestRide.id));
+            }
             updateWarnings();
         }
     };
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        Ui.padForSystemBars(root, Ui.dp(this, 16));
-        root.addView(Ui.text(this, "JUPITER IQ", 13, Ui.SECONDARY));
-        status = Ui.text(this, "Monitoring is off", 26, 0); root.addView(status);
-        connection = Ui.text(this, DashboardText.connection("", "", false), 14, Ui.SECONDARY); root.addView(connection);
-        warnings = new LinearLayout(this); warnings.setOrientation(LinearLayout.VERTICAL); root.addView(warnings);
+        getWindow().setStatusBarColor(Ui.BG); getWindow().setNavigationBarColor(Ui.BG);
+        LinearLayout screen = Ui.column(this); screen.setBackgroundColor(Ui.BG);
+        Ui.padForSystemBars(screen, Ui.dp(this, 20));
 
-        LinearLayout ride = new LinearLayout(this); ride.setOrientation(LinearLayout.VERTICAL); Ui.card(ride);
-        LinearLayout.LayoutParams rideParams = new LinearLayout.LayoutParams(-1, -2); rideParams.topMargin = Ui.dp(this, 14);
-        LinearLayout speedRow = new LinearLayout(this); speedRow.setGravity(Gravity.BOTTOM);
-        speed = Ui.text(this, "0", 64, 0); speedRow.addView(speed);
-        speedLabel = Ui.text(this, "km/h", 14, Ui.SECONDARY); speedLabel.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, 14)); speedRow.addView(speedLabel);
-        ride.addView(speedRow);
-        LinearLayout metrics = new LinearLayout(this);
-        distance = metric(metrics, "THIS RIDE", "0.00 km"); duration = metric(metrics, "TIME", "00:00:00"); maxSpeed = metric(metrics, "TOP SPEED", "0 km/h");
-        ride.addView(metrics);
-        scooterLine = Ui.text(this, "", 13, Ui.SECONDARY); scooterLine.setPadding(0, Ui.dp(this, 8), 0, 0); ride.addView(scooterLine);
-        root.addView(ride, rideParams);
+        LinearLayout header = Ui.row(this); header.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(Ui.number(this, "Jupiter IQ", 20, Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout chip = Ui.box(Ui.row(this), Ui.CARD, 999, 0); chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
+        chipDot = new View(this); chipDot.setBackground(Ui.rounded(this, Ui.MUTED, 4));
+        chip.addView(chipDot, new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
+        chipText = Ui.label(this, "", 12, 0xFFB9C1CE); chipText.setPadding(Ui.dp(this, 8), 0, 0, 0); chip.addView(chipText);
+        header.addView(chip);
+        screen.addView(header);
 
-        totals = new LinearLayout(this); totals.setOrientation(LinearLayout.VERTICAL); Ui.card(totals);
-        totals.setOnClickListener(v -> startActivity(new Intent(this, HistoryActivity.class)));
-        LinearLayout.LayoutParams totalsParams = new LinearLayout.LayoutParams(-1, -2); totalsParams.topMargin = Ui.dp(this, 14);
-        root.addView(totals, totalsParams);
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.addView(button("History", () -> startActivity(new Intent(this, HistoryActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
-        actions.addView(button("Fuel", () -> startActivity(new Intent(this, FuelActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
-        actions.addView(button("Navigate", () -> startActivity(new Intent(this, NavigateActivity.class))), new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2); actionParams.topMargin = Ui.dp(this, 10);
-        root.addView(actions, actionParams);
-        root.addView(button("More: backup, settings, diagnostics", () -> startActivity(new Intent(this, MoreActivity.class))));
-
-        ScrollView scroll = new ScrollView(this); scroll.addView(root); setContentView(scroll);
+        LinearLayout content = Ui.column(this);
+        warnings = Ui.column(this); content.addView(warnings);
+        home = Ui.column(this); content.addView(home);
+        riding = buildRiding(); riding.setVisibility(View.GONE); content.addView(riding);
+        ScrollView scroll = new ScrollView(this); scroll.setVerticalScrollBarEnabled(false); scroll.addView(content);
+        screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        screen.addView(navBar(), Ui.below(this, 12));
+        setContentView(screen);
         // Only on a fresh launch: coming back from More must not undo the switch turned off there.
         if (state == null) turnOnMonitoring();
     }
@@ -90,71 +82,259 @@ public class MainActivity extends Activity {
         IntentFilter filter = new IntentFilter(RideMonitoringService.ACTION_STATE);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(stateReceiver, filter);
         if (isMonitoring() && Monitoring.hasPermissions(this)) startForegroundService(new Intent(this, RideMonitoringService.class).setAction(RideMonitoringService.ACTION_START));
-        if (!isMonitoring()) { status.setText("Monitoring is off"); connection.setText(DashboardText.connection("", "", false)); }
-        else if (bleState.isEmpty()) status.setText("Starting monitoring…");
-        loadRides(); updateWarnings();
+        loadRides(); updateChip(); updateWarnings();
+        showRiding(latestRide != null && latestRide.recording());
     }
 
+    @Override protected void onResume() { super.onResume(); resumed = true; }
+    @Override protected void onPause() { resumed = false; super.onPause(); }
     @Override protected void onStop() { unregisterReceiver(stateReceiver); super.onStop(); }
+
+    // ---- Home
 
     private void loadRides() {
         RideDatabase db = new RideDatabase(this);
-        List<RideRecord> rides; double[] odometer; int[] economyRange;
-        try { rides = db.rideRecords(); odometer = db.latestOdometer(); economyRange = db.economyAndRange(0, Long.MAX_VALUE); } finally { db.close(); }
-        long now = System.currentTimeMillis();
-        // Until the service reports live values, show the scooter as it was last seen.
-        if (bleState.isEmpty() && odometer != null)
-            scooterLine.setText(String.format(Locale.ROOT, "Odometer %.1f km%s  •  last seen %s, %s", odometer[0],
-                    economyRange == null ? "" : "  •  range\u00A0" + economyRange[1] + "\u00A0km  •  " + economyRange[0] + "\u00A0km/l",
-                    RideHistory.dayInSentence((long) odometer[1], now, zone), RideHistory.clock((long) odometer[1], zone)));
-        totals.removeAllViews();
-        Ui.statGrid(totals, period("TODAY", RideHistory.totals(rides, RideHistory.startOfDay(now, zone), Long.MAX_VALUE)),
-                period("THIS WEEK", RideHistory.totals(rides, RideHistory.startOfWeek(now, zone), Long.MAX_VALUE)));
+        List<RideRecord> rides; double[] odometer; int[] economyRange; FuelLog.Summary fuel;
+        try { rides = db.rideRecords(); odometer = db.latestOdometer(); economyRange = db.economyAndRange(0, Long.MAX_VALUE); fuel = FuelLog.summarise(db.fuelFills()); }
+        finally { db.close(); }
         latestRide = rides.isEmpty() ? null : rides.get(0);
-        lastRide = Ui.text(this, "", 13, Ui.SECONDARY); lastRide.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 4));
-        if (latestRide == null) lastRide.setText("No rides yet. Just ride: rides record by themselves.");
-        else {
-            RideRecord r = latestRide;
-            lastRide.setText("Last ride: " + RideHistory.dayInSentence(r.startMs, now, zone) + ", " + RideHistory.clock(r.startMs, zone)
-                    + (r.recording() ? ", recording now" : "–" + RideHistory.clock(r.endMs, zone) + "  •  " + RideHistory.distance(r.distanceKm()) + "  ›"));
-            lastRide.setOnClickListener(v -> startActivity(new Intent(this, RideDetailActivity.class).putExtra(RideDetailActivity.EXTRA_RIDE_ID, r.id)));
-        }
-        totals.addView(lastRide);
+        long now = System.currentTimeMillis();
+        home.removeAllViews();
+
+        int streak = RidingStats.streakDays(rides, now, zone);
+        double[] week = RidingStats.lastSevenDaysKm(rides, now, zone);
+        boolean rodeToday = week[6] > 0;
+        TextView hello = Ui.number(this, streak > 0 ? "Nice riding!" : "Ready to ride", 32, Ui.INK);
+        hello.setPadding(0, Ui.dp(this, 18), 0, 0); home.addView(hello);
+        TextView sub = Ui.label(this, isMonitoring() ? "Switch on the scooter and go. Rides record by themselves." : "Monitoring is off, so rides aren't recorded.", 14, Ui.MUTED);
+        sub.setPadding(0, Ui.dp(this, 4), 0, 0); home.addView(sub);
+
+        home.addView(streakCard(streak, rodeToday, now), Ui.below(this, 16));
+
+        LinearLayout weekCard = Ui.box(Ui.column(this), Ui.CARD, 24, 16);
+        LinearLayout weekHead = Ui.row(this); weekHead.setGravity(Gravity.BOTTOM);
+        weekHead.addView(Ui.label(this, "Last 7 days", 14, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+        double weekKm = 0; for (double km : week) weekKm += km;
+        weekHead.addView(Ui.number(this, RideHistory.distance(weekKm), 26, Ui.INK));
+        weekCard.addView(weekHead);
+        weekCard.addView(Ui.bars(this, week, RidingStats.lastSevenDayLabels(now, zone), 6, Ui.TEAL, 64), Ui.below(this, 12));
+        home.addView(weekCard, Ui.below(this, 14));
+
+        Double odometerKm = odometer == null ? null : odometer[0];
+        Double perKm = RidingStats.costPerKm(fuel, economyRange == null ? null : economyRange[0]);
+        LinearLayout pair = Ui.row(this);
+        if (odometerKm != null) pair.addView(milestoneCard(odometerKm), Ui.share(this, true));
+        LinearLayout money = Ui.box(Ui.column(this), Ui.CARD, 24, 16);
+        money.addView(Ui.number(this, economyRange == null ? "Fuel" : economyRange[1] + " km", 26, Ui.INK));
+        String moneyLine = (economyRange == null ? "" : "range · " + economyRange[0] + " km/l")
+                + (perKm == null ? "" : (economyRange == null ? "" : " · ") + String.format(Locale.ROOT, "₹%.1f a km", perKm));
+        TextView moneyText = Ui.label(this, moneyLine.isEmpty() ? "Log a fill-up to see your running cost" : moneyLine, 14, Ui.MUTED);
+        moneyText.setPadding(0, Ui.dp(this, 8), 0, 0); money.addView(moneyText);
+        money.setOnClickListener(v -> startActivity(new Intent(this, FuelActivity.class)));
+        pair.addView(money, Ui.share(this, odometerKm == null));
+        home.addView(pair, Ui.below(this, 14));
+
+        if (latestRide != null) home.addView(lastRideCard(latestRide, now), Ui.below(this, 14));
     }
 
-    private View period(String caption, RideHistory.Totals t) {
-        LinearLayout box = Ui.stat(this, caption, RideHistory.distance(t.km));
-        box.addView(Ui.text(this, t.rides == 0 ? "no rides" : t.rides + (t.rides == 1 ? " ride" : " rides"), 12, Ui.SECONDARY));
-        return box;
+    private View streakCard(int streak, boolean rodeToday, long now) {
+        LinearLayout card = Ui.box(Ui.column(this), Ui.CORAL, 28, 20);
+        if (streak == 0) {
+            card.addView(Ui.number(this, "Start a streak", 30, Ui.ON_CORAL));
+            TextView t = Ui.label(this, "Ride today, and every day after, to build your riding streak.", 16, Ui.ON_CORAL);
+            t.setPadding(0, Ui.dp(this, 8), 0, 0); card.addView(t);
+            return card;
+        }
+        LinearLayout top = Ui.row(this); top.setGravity(Gravity.BOTTOM);
+        TextView count = Ui.number(this, Integer.toString(streak), 72, Ui.ON_CORAL);
+        count.setIncludeFontPadding(true); // the heavy face's tall figures are clipped without it
+        top.addView(count);
+        TextView unit = Ui.number(this, "day riding\nstreak", 22, Ui.ON_CORAL);
+        unit.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, 6)); top.addView(unit);
+        card.addView(top);
+        LinearLayout dots = Ui.row(this);
+        List<String> labels = RidingStats.streakLabels(streak, now, zone, rodeToday, 8);
+        for (int i = 0; i < labels.size(); i++) {
+            TextView d = Ui.label(this, labels.get(i), 12, Ui.CORAL); d.setGravity(Gravity.CENTER); d.setTypeface(Ui.NUMBERS);
+            d.setBackground(Ui.rounded(this, Ui.ON_CORAL, 16));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)); if (i > 0) p.leftMargin = Ui.dp(this, 6);
+            dots.addView(d, p);
+        }
+        card.addView(dots, Ui.below(this, 14));
+        TextView nudge = Ui.label(this, rodeToday ? "Ride tomorrow to make it " + (streak + 1) + "." : "Ride today to keep it going.", 16, Ui.ON_CORAL);
+        nudge.setPadding(0, Ui.dp(this, 14), 0, 0); card.addView(nudge);
+        return card;
+    }
+
+    private View milestoneCard(double odometerKm) {
+        LinearLayout card = Ui.box(Ui.column(this), Ui.LIME, 24, 16);
+        double next = RidingStats.nextMilestoneKm(odometerKm);
+        card.addView(Ui.number(this, RidingStats.remaining(next - odometerKm), 26, Ui.ON_LIME));
+        TextView t = Ui.label(this, String.format(Locale.ROOT, "to %,.0f km on the clock", next), 14, Ui.ON_LIME);
+        t.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10)); card.addView(t);
+        FrameLayout track = new FrameLayout(this); track.setBackground(Ui.rounded(this, 0x2E10140A, 4));
+        View fill = new View(this); fill.setBackground(Ui.rounded(this, Ui.ON_LIME, 4));
+        track.addView(fill, new FrameLayout.LayoutParams(0, -1));
+        track.post(() -> { fill.getLayoutParams().width = (int) (track.getWidth() * RidingStats.milestoneProgress(odometerKm)); fill.requestLayout(); });
+        card.addView(track, new LinearLayout.LayoutParams(-1, Ui.dp(this, 8)));
+        return card;
+    }
+
+    private View lastRideCard(RideRecord r, long now) {
+        LinearLayout card = Ui.box(Ui.row(this), Ui.CARD, 24, 12); card.setGravity(Gravity.CENTER_VERTICAL);
+        RouteView mini = new RouteView(this, false); mini.setInset(9);
+        RideDatabase db = new RideDatabase(this);
+        try { mini.setRoute(db.route(r.id)); } finally { db.close(); }
+        mini.setBackground(Ui.rounded(this, Ui.CARD_HI, 16)); mini.setClipToOutline(true);
+        card.addView(mini, new LinearLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56)));
+        LinearLayout words = Ui.column(this); words.setPadding(Ui.dp(this, 14), 0, 0, 0);
+        words.addView(Ui.label(this, (r.recording() ? "Recording · " : "Last ride · ") + RideHistory.dayInSentence(r.startMs, now, zone) + " " + RideHistory.clock(r.startMs, zone), 13, Ui.MUTED));
+        words.addView(Ui.number(this, RideHistory.distance(r.distanceKm()) + " in " + clockDuration(r.durationMs), 20, Ui.INK));
+        card.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        card.addView(Ui.label(this, "›", 24, Ui.MUTED));
+        card.setOnClickListener(v -> startActivity(new Intent(this, RideSummaryActivity.class).putExtra(RideSummaryActivity.EXTRA_RIDE_ID, r.id)));
+        return card;
+    }
+
+    // ---- Riding
+
+    private LinearLayout buildRiding() {
+        LinearLayout r = Ui.column(this);
+        LinearLayout turn = Ui.box(Ui.row(this), Ui.TEAL, 24, 14); turn.setGravity(Gravity.CENTER_VERTICAL);
+        turnArrow = Ui.number(this, "↑", 26, Ui.TEAL); turnArrow.setGravity(Gravity.CENTER);
+        turnArrow.setBackground(Ui.rounded(this, Ui.ON_TEAL, 16));
+        turn.addView(turnArrow, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
+        LinearLayout turnWords = Ui.column(this); turnWords.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 8), 0);
+        turnDistance = Ui.number(this, "", 26, Ui.ON_TEAL); turnWords.addView(turnDistance);
+        turnText = Ui.label(this, "", 14, Ui.ON_TEAL); turnText.setSingleLine(true); turnText.setEllipsize(android.text.TextUtils.TruncateAt.END); turnWords.addView(turnText);
+        turn.addView(turnWords, new LinearLayout.LayoutParams(0, -2, 1));
+        turnEta = Ui.label(this, "", 13, Ui.ON_TEAL); turnEta.setGravity(Gravity.END); turn.addView(turnEta);
+        turnCard = turn; r.addView(turn, Ui.below(this, 14));
+
+        FrameLayout dial = new FrameLayout(this);
+        gauge = new GaugeView(this); dial.addView(gauge, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout middle = Ui.column(this); middle.setGravity(Gravity.CENTER_HORIZONTAL);
+        speed = Ui.number(this, "0", 104, Ui.INK); speed.setLetterSpacing(-0.03f); middle.addView(speed);
+        speedSource = Ui.label(this, "km/h", 14, Ui.MUTED); middle.addView(speedSource);
+        topLine = Ui.label(this, "", 12, Ui.CORAL); topLine.setPadding(0, Ui.dp(this, 10), 0, 0); middle.addView(topLine);
+        dial.addView(middle, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        r.addView(dial, new LinearLayout.LayoutParams(-1, Ui.dp(this, 296)));
+
+        LinearLayout first = Ui.row(this), second = Ui.row(this);
+        rideDistance = addTile(first, "Distance", true); rideTime = addTile(first, "Time", false); rideRange = addTile(first, "Range", false);
+        rideTop = addTile(second, "Top", true); rideAverage = addTile(second, "Moving avg", false); rideOdometer = addTile(second, "Odometer", false);
+        rideTop.setTextColor(Ui.CORAL);
+        r.addView(first, Ui.below(this, 4)); r.addView(second, Ui.below(this, 10));
+        return r;
+    }
+
+    private TextView addTile(LinearLayout row, String caption, boolean first) {
+        LinearLayout tile = Ui.tile(this, caption, "–", Ui.CARD, Ui.INK, Ui.MUTED);
+        row.addView(tile, Ui.share(this, first));
+        return (TextView) tile.getChildAt(1);
+    }
+
+    private void showRiding(boolean on) {
+        if (on == ridingShown) return;
+        ridingShown = on;
+        riding.setVisibility(on ? View.VISIBLE : View.GONE); home.setVisibility(on ? View.GONE : View.VISIBLE);
+    }
+
+    private void updateRiding(Intent i) {
+        int scooterSpeed = i.getIntExtra("native_speed_kmh", -1);
+        float kmh = scooterSpeed >= 0 ? scooterSpeed : i.getFloatExtra("speed_kmh", 0), top = i.getFloatExtra("max_speed_kmh", 0);
+        speed.setText(String.format(Locale.ROOT, "%.0f", kmh));
+        speedSource.setText(scooterSpeed >= 0 ? "km/h · speedometer" : "km/h · GPS");
+        topLine.setText(top > 0 ? String.format(Locale.ROOT, "● top %.1f", top) : "");
+        gauge.setSpeed(kmh, top);
+        float scooterKm = i.getFloatExtra("ride_native_km", -1);
+        double km = scooterKm >= 0 ? scooterKm : i.getFloatExtra("distance_km", 0);
+        rideDistance.setText(String.format(Locale.ROOT, scooterKm >= 0 ? "%.1f km" : "%.2f km", km));
+        rideTime.setText(clockDuration(i.getLongExtra("duration_ms", 0)));
+        int range = i.getIntExtra("native_range_km", -1);
+        rideRange.setText(range >= 0 ? range + " km" : "–");
+        rideTop.setText(String.format(Locale.ROOT, "%.1f", top));
+        long moving = i.getLongExtra("moving_duration_ms", 0);
+        rideAverage.setText(moving >= 60_000L ? String.format(Locale.ROOT, "%.1f", km / (moving / 3_600_000.0)) : "–");
+        float odo = i.getFloatExtra("native_odometer_km", -1);
+        rideOdometer.setText(odo >= 0 ? String.format(Locale.ROOT, "%.1f", odo) : "–");
+        updateTurn();
+    }
+
+    private void updateTurn() {
+        ClusterNavigator.Turn t = ClusterNavigator.SHARED.current();
+        turnCard.setVisibility(t == null ? View.GONE : View.VISIBLE);
+        if (t == null) return;
+        turnArrow.setText(arrow(t.pictogram));
+        turnDistance.setText(t.hasDistance ? (t.toTurnM >= 1000 ? String.format(Locale.ROOT, "%.1f km", t.toTurnM / 1000.0) : t.toTurnM + " m") : "Ahead");
+        turnText.setText(t.instruction);
+        turnEta.setText(t.minutesLeft + " min\n" + String.format(Locale.ROOT, "%.1f km", t.leftM / 1000.0));
+    }
+
+    private static String arrow(int pictogram) {
+        if (pictogram == ClusterNavigator.LEFT) return "←";
+        if (pictogram == ClusterNavigator.RIGHT) return "→";
+        if (pictogram == ClusterNavigator.U_TURN) return "↶";
+        if (pictogram == ClusterNavigator.ARRIVE) return "●";
+        return "↑";
+    }
+
+    // ---- Chrome: status chip, warnings, tab bar
+
+    private void updateChip() {
+        String scooter = isMonitoring() ? DashboardText.scooter(bleState) : "Not recording";
+        boolean live = scooter.equals("Scooter connected");
+        chipText.setText(live ? (ridingShown ? "Scooter live" : "Scooter on") : scooter.equals("Looking for the scooter") ? "Scooter off" : scooter);
+        chipDot.setBackground(Ui.rounded(this, live ? Ui.TEAL : isMonitoring() ? 0xFF5B6575 : Ui.AMBER, 4));
+    }
+
+    private View navBar() {
+        LinearLayout bar = Ui.box(Ui.row(this), Ui.CARD, 999, 6);
+        String[] names = {"Home", "History", "Navigate", "More"};
+        Class<?>[] targets = {null, HistoryActivity.class, NavigateActivity.class, MoreActivity.class};
+        for (int i = 0; i < names.length; i++) {
+            TextView tab = Ui.label(this, names[i], 14, i == 0 ? Ui.BG : Ui.MUTED); tab.setGravity(Gravity.CENTER);
+            if (i == 0) { tab.setTypeface(Ui.NUMBERS); tab.setBackground(Ui.rounded(this, Ui.INK, 999)); }
+            Class<?> target = targets[i];
+            if (target != null) tab.setOnClickListener(v -> startActivity(new Intent(this, target)));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(this, 48), 1); if (i > 0) p.leftMargin = Ui.dp(this, 4);
+            bar.addView(tab, p);
+        }
+        return bar;
     }
 
     /** Shows only what is wrong now, each with the tap that fixes it. Rebuilt only when the set of problems changes. */
     private void updateWarnings() {
         PowerManager power = getSystemService(PowerManager.class);
-        boolean btOff = bluetoothOff(), restricted = power != null && (!power.isIgnoringBatteryOptimizations(getPackageName()) || power.isPowerSaveMode());
+        boolean btOff = bluetoothOff();
+        boolean saver = power != null && power.isPowerSaveMode(), optimised = power != null && !power.isIgnoringBatteryOptimizations(getPackageName());
         boolean noHeartbeat = !prefs().getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false);
         boolean backupDue = DashboardText.backupDue(prefs().getLong(MoreActivity.PREF_LAST_BACKUP_MS, 0), System.currentTimeMillis()) && latestRide != null;
         boolean monitoringOff = !Monitoring.isOn(this);
-        String key = monitoringOff + "" + btOff + restricted + noHeartbeat + backupDue;
+        String key = monitoringOff + "" + btOff + saver + optimised + noHeartbeat + backupDue;
         if (key.equals(warningKey)) return;
         warningKey = key;
         warnings.removeAllViews();
-        if (monitoringOff) warning(PROBLEM, "Monitoring is off, so rides are not recorded. Tap to turn it on.", this::turnOnMonitoring);
-        if (btOff) warning(PROBLEM, "Bluetooth is off: no scooter connection or data. Tap to turn it on.", this::requestBluetooth);
-        if (restricted) warning(PROBLEM, "Battery saving may stop ride recording in the background. Tap to allow unrestricted use for Jupiter IQ.", this::openBatterySettings);
-        if (noHeartbeat) warning(WARNING, "The status heartbeat is off, so the scooter sends no speed, odometer or fuel data. Tap to turn it on.",
+        if (monitoringOff) warning("Monitoring is off", "Rides are not recorded. Tap to turn it on.", this::turnOnMonitoring);
+        if (btOff) warning("Bluetooth is off", "No scooter connection, data or turn arrows. Tap to turn it on.", this::requestBluetooth);
+        if (saver) warning("Battery saver is on", "It may stop ride recording in the background. Tap to open battery settings.", this::openBatterySettings);
+        else if (optimised) warning("Battery optimisation is on", "Android may pause recording in the background. Tap and set Jupiter IQ to Unrestricted.", this::openBatterySettings);
+        if (noHeartbeat) warning("Status heartbeat is off", "The scooter sends no speed, odometer or fuel data. Tap to turn it on.",
                 () -> startActivity(new Intent(this, BluetoothIntelligenceActivity.class)));
-        if (backupDue) warning(WARNING, "No backup in the last two weeks. Tap to back up your rides.", () -> startActivity(new Intent(this, MoreActivity.class)));
+        if (backupDue) warning("No backup in two weeks", "Tap to back up your rides.", () -> startActivity(new Intent(this, MoreActivity.class)));
     }
 
-    private void warning(int colour, String text, Runnable fix) {
-        TextView t = Ui.text(this, text, 13, colour); t.setPadding(0, Ui.dp(this, 8), 0, 0); t.setOnClickListener(v -> fix.run()); warnings.addView(t);
+    private void warning(String title, String text, Runnable fix) {
+        LinearLayout w = Ui.box(Ui.column(this), 0xFF2A1F0E, 18, 14);
+        w.addView(Ui.label(this, title, 15, Ui.AMBER));
+        TextView t = Ui.label(this, text, 13, 0xFFFFD9A0); t.setPadding(0, Ui.dp(this, 2), 0, 0); w.addView(t);
+        w.setOnClickListener(v -> fix.run());
+        warnings.addView(w, Ui.below(this, 12));
     }
 
     private void turnOnMonitoring() {
         if (!Monitoring.hasPermissions(this)) { requestNeededPermissions(); return; }
-        if (!Monitoring.isOn(this)) status.setText("Starting monitoring…");
-        Monitoring.start(this); updateWarnings();
+        Monitoring.start(this); updateWarnings(); updateChip();
     }
 
     private void requestNeededPermissions() {
@@ -195,24 +375,9 @@ public class MainActivity extends Activity {
     private boolean isMonitoring() { return Monitoring.isOn(this); }
     private SharedPreferences prefs() { return getSharedPreferences("jupiter", MODE_PRIVATE); }
 
-    private static String scooterSummary(Intent i) {
-        float odo = i.getFloatExtra("native_odometer_km", -1);
-        if (odo < 0) return "Scooter data appears here once it connects.";
-        int range = i.getIntExtra("native_range_km", -1), economy = i.getIntExtra("native_economy_kmpl", -1);
-        long seen = i.getLongExtra("native_odometer_wall_ms", 0);
-        String age = System.currentTimeMillis() - seen <= 10_000L ? "live" : "last seen " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new Date(seen));
-        return String.format(Locale.ROOT, "Odometer %.1f km%s%s  •  %s", odo, range >= 0 ? "  •  range " + range + " km" : "", economy >= 0 ? "  •  " + economy + " km/l" : "", age);
+    /** "7:48" under an hour, "1:02:05" above. */
+    static String clockDuration(long ms) {
+        long s = ms / 1000;
+        return s >= 3600 ? String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60) : String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60);
     }
-
-    private TextView metric(LinearLayout row, String label, String value) {
-        LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(Ui.text(this, label, 11, Ui.SECONDARY));
-        TextView v = Ui.text(this, value, 20, 0); col.addView(v);
-        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        return v;
-    }
-
-    private Button button(String label, Runnable action) { Button b = new Button(this); b.setText(label); b.setOnClickListener(v -> action.run()); return b; }
-
-    private static String formatDuration(long ms) { long s = ms / 1000; return String.format(Locale.ROOT, "%02d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60); }
 }

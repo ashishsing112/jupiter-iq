@@ -32,6 +32,7 @@ public class MoreActivity extends Activity {
         root.addView(button("Export all data (JSON)", this::beginExport));
 
         root.addView(caption("RIDING"));
+        root.addView(button("Fuel log and running cost", () -> startActivity(new Intent(this, FuelActivity.class))));
         monitoring = button("", this::toggleMonitoring); root.addView(monitoring);
         gpsMode = button("", this::toggleGpsMode); root.addView(gpsMode);
         speedSource = button("", this::toggleSpeedSource); root.addView(speedSource);

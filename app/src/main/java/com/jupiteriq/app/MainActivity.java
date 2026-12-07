@@ -239,7 +239,7 @@ public class MainActivity extends Activity {
 
         LinearLayout first = Ui.row(this), second = Ui.row(this);
         rideDistance = addTile(first, "Distance", true); rideTime = addTile(first, "Time", false); rideRange = addTile(first, "Range", false);
-        rideTop = addTile(second, "Top", true); rideAverage = addTile(second, "Moving avg", false); rideOdometer = addTile(second, "Odometer", false);
+        rideTop = addTile(second, "Top km/h", true); rideAverage = addTile(second, "Avg km/h", false); rideOdometer = addTile(second, "Odometer km", false);
         rideTop.setTextColor(Ui.CORAL);
         r.addView(first, Ui.below(this, 4)); r.addView(second, Ui.below(this, 10));
 
@@ -269,7 +269,7 @@ public class MainActivity extends Activity {
         float kmh = scooterSpeed >= 0 ? scooterSpeed : i.getFloatExtra("speed_kmh", 0), top = i.getFloatExtra("max_speed_kmh", 0);
         speed.setText(String.format(Locale.ROOT, "%.0f", kmh));
         speedSource.setText(scooterSpeed >= 0 ? "km/h · speedometer" : "km/h · GPS");
-        topLine.setText(top > 0 ? String.format(Locale.ROOT, "● top %.1f", top) : "");
+        topLine.setText(top > 0 ? String.format(Locale.ROOT, "● Top speed this ride: %.1f km/h", top) : "");
         gauge.setSpeed(kmh, top);
         float scooterKm = i.getFloatExtra("ride_native_km", -1);
         double km = scooterKm >= 0 ? scooterKm : i.getFloatExtra("distance_km", 0);

@@ -51,3 +51,12 @@ Turning the switch on first says why notification access is needed, then opens t
 - **On Riding:** a lime line under the tiles counts down live from the scooter's odometer. The odometer moves in 0.1 km steps, so it ticks every 100 m.
 - **On Ride saved:** a ride that crossed a milestone gets a lime card, "You passed 1,350 km!" with the next one, from the ride's first and last odometer readings (`RidingStats.milestonePassed`, tested on the next ride's likely 1,349.6 → 1,351.2 and the 7 December 10:21 ride, which passed none).
 - Installed by USB on 7 December 2026 (backup `outputs/backups/jupiter-iq-20261207-184842.db`). The new Home wording was checked from a screenshot. The Riding line and the passed-milestone card need a ride.
+
+## v0.19.4: labels that say what they measure (version code 42)
+
+"● top 29.5" under the speed, and the tiles "Top 29.5" and "Moving avg 14.4", gave no unit and no scope. The mock-up's "today's best" was ambiguous too. They now read:
+- "● Top speed this ride: 29.5 km/h" under the speed;
+- "Top km/h", "Avg km/h" and "Odometer km" on the Riding tiles;
+- "Top km/h" and "Avg km/h" on Ride saved.
+
+The mock-up was changed to match. Installed by USB on 7 December 2026 (backup `outputs/backups/jupiter-iq-20261207-185054.db`). Not checked from a screenshot, because the phone's screen was off.

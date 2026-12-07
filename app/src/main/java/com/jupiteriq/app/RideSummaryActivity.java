@@ -64,8 +64,8 @@ public class RideSummaryActivity extends Activity {
         Double perKm = RidingStats.costPerKm(fuel, economyRange == null ? null : economyRange[0]);
         Double average = r.movingAverageKmh();
         LinearLayout tiles = Ui.row(this);
-        tiles.addView(Ui.tile(this, "Top", String.format(Locale.ROOT, "%.1f", r.maxSpeedKmh), Ui.CARD, Ui.CORAL, Ui.MUTED), Ui.share(this, true));
-        tiles.addView(Ui.tile(this, "Moving avg", average == null ? "–" : String.format(Locale.ROOT, "%.1f", average), Ui.CARD, Ui.INK, Ui.MUTED), Ui.share(this, false));
+        tiles.addView(Ui.tile(this, "Top km/h", String.format(Locale.ROOT, "%.1f", r.maxSpeedKmh), Ui.CARD, Ui.CORAL, Ui.MUTED), Ui.share(this, true));
+        tiles.addView(Ui.tile(this, "Avg km/h", average == null ? "–" : String.format(Locale.ROOT, "%.1f", average), Ui.CARD, Ui.INK, Ui.MUTED), Ui.share(this, false));
         tiles.addView(Ui.tile(this, "Fuel", perKm == null ? "–" : String.format(Locale.ROOT, "≈ ₹%.0f", r.distanceKm() * perKm), Ui.LIME, Ui.ON_LIME, Ui.ON_LIME), Ui.share(this, false));
         content.addView(tiles, Ui.below(this, 16));
 

@@ -25,6 +25,39 @@ public class NativeTelemetryTest {
         assertEquals(Integer.valueOf(134), NativeTelemetry.rangeKm(ECONOMY_37_RANGE_134));
     }
 
+    // Frames from the 9 Dec 2026 ride (18:26).
+    private static final byte[] AT_30_KMH = hex("5A101E00360B450F00004E4120960006B313B7FF");
+    private static final byte[] IDLE = hex("5A10000035FE450A0000004120000006A607A8FF");
+    private static final byte[] ENGINE_WARM = hex("5A180013000000538300008A00000000000000FF");
+    private static final byte[] ENGINE_COLD = hex("5A180007C00000413B00008B00000000000000FF");
+    private static final byte[] FIVE_IDLE_STOPS = hex("5A190000000200002600220067000000000500FF");
+    private static final byte[] INSTANT_57 = hex("5A190000000200002639000067000000000000FF");
+    private static final byte[] VEHICLE_STATE = hex("5A1100000000000700A3000000000100000000FF");
+
+    @Test public void engineReadingsFromTvsConnectsParsers() {
+        assertEquals(5047, (int) NativeTelemetry.rpm(AT_30_KMH));
+        assertEquals(1960, (int) NativeTelemetry.rpm(IDLE));
+        assertEquals(39f, NativeTelemetry.throttlePercent(AT_30_KMH), 0.01f);
+        assertEquals(0f, NativeTelemetry.throttlePercent(IDLE), 0.01f);
+        assertEquals(1383.5, NativeTelemetry.odometerKm(AT_30_KMH), 1e-9);
+        assertEquals(91, (int) NativeTelemetry.engineTempC(ENGINE_WARM));
+        assertEquals(19, (int) NativeTelemetry.engineTempC(ENGINE_COLD));
+        assertEquals(43, (int) NativeTelemetry.intakeTempC(ENGINE_WARM));
+        assertEquals(13.8f, NativeTelemetry.batteryVolts(ENGINE_WARM), 0.01f);
+        assertEquals(103, (int) NativeTelemetry.rangeKm(FIVE_IDLE_STOPS));
+        assertEquals(5, (int) NativeTelemetry.idleStopCount(FIVE_IDLE_STOPS));
+        assertEquals(57, (int) NativeTelemetry.instantEconomyKmpl(INSTANT_57));
+        assertEquals(0, (int) NativeTelemetry.serviceReminder(VEHICLE_STATE));
+        assertEquals(0, (int) NativeTelemetry.engineFaultCode(VEHICLE_STATE));
+        assertNull("a speedometer frame has no engine temperature", NativeTelemetry.engineTempC(AT_30_KMH));
+    }
+
+    @Test public void odometerAndRangeUseAllTheirBytes() {
+        // Three odometer bytes: 6,553.6 km and beyond no longer roll over to zero.
+        assertEquals(6553.6, NativeTelemetry.odometerKm(hex("5A1000010000460000000041300000000000FF")), 1e-9);
+        assertEquals(300, (int) NativeTelemetry.rangeKm(hex("5A1900000002000026000001" + "2C" + "000000000000FF")));
+    }
+
     @Test public void wrongFramesAndShortPayloadsDecodeToNothing() {
         assertNull(NativeTelemetry.odometerKm(ECONOMY_37_RANGE_134));
         assertNull(NativeTelemetry.rangeKm(ODO_1235_0));

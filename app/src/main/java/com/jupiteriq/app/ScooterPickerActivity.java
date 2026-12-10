@@ -31,10 +31,8 @@ public class ScooterPickerActivity extends Activity {
         super.onCreate(state);
         BluetoothManager manager = getSystemService(BluetoothManager.class);
         adapter = manager == null ? null : manager.getAdapter();
-        ScrollView scroll = new ScrollView(this);
+        // The shared frame keeps the page clear of the status bar; padding inside the scroll let it slide under it.
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        Ui.padForSystemBars(root, Ui.dp(this, 16));
-        scroll.addView(root);
         root.addView(Ui.title(this, "Scooter"));
         current = Ui.text(this, "", 15, 0); current.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8)); root.addView(current);
         root.addView(Ui.text(this, "Switch the scooter on, keep it close, and scan. Scooters are listed first. "
@@ -43,7 +41,7 @@ public class ScooterPickerActivity extends Activity {
         status = Ui.text(this, "", 13, Ui.SECONDARY); root.addView(status);
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); root.addView(list);
         switchBack = new Button(this); switchBack.setOnClickListener(v -> switchBack()); root.addView(switchBack);
-        setContentView(scroll);
+        setContentView(Ui.screen(this, root, -1));
         updateLabels();
     }
 

@@ -380,6 +380,27 @@ public final class RideDatabase extends SQLiteOpenHelper {
         }
     }
 
+    /**
+     * Engine RPM (peak) and throttle (mean, %) in {@code bucketMs} steps from the stored speedometer frames, so rides
+     * recorded before these fields were decoded get the chart too. Index 0 is RPM, 1 throttle.
+     */
+    public synchronized SpeedSeries[] engineSeries(long fromMs, long toMs, long bucketMs) {
+        java.util.TreeMap<Long, float[]> buckets = new java.util.TreeMap<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT timestamp_ms,hex FROM telemetry WHERE frame_type='5A10' AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms",
+                new String[]{Long.toString(fromMs), Long.toString(toMs)})) {
+            while (c.moveToNext()) {
+                byte[] frame = HistoricalCaptureImporter.decodeHex(c.getString(1));
+                Integer rpm = NativeTelemetry.rpm(frame); Float throttle = NativeTelemetry.throttlePercent(frame);
+                if (rpm == null || throttle == null) continue;
+                float[] b = buckets.computeIfAbsent(c.getLong(0) / bucketMs * bucketMs, k -> new float[3]);
+                b[0] = Math.max(b[0], rpm); b[1] += throttle; b[2]++;
+            }
+        }
+        int n = buckets.size(), i = 0; long[] t = new long[n]; float[] rpm = new float[n], throttle = new float[n];
+        for (java.util.Map.Entry<Long, float[]> e : buckets.entrySet()) { t[i] = e.getKey(); rpm[i] = e.getValue()[0]; throttle[i] = e.getValue()[1] / e.getValue()[2]; i++; }
+        return new SpeedSeries[]{new SpeedSeries(t, rpm), new SpeedSeries(t, throttle)};
+    }
+
     /** Fuel economy (km/l) and range (km) from the last {@code 5A 19} frame in the window, or null. */
     public synchronized int[] economyAndRange(long fromMs, long toMs) {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT hex FROM telemetry WHERE frame_type='5A19' AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms DESC LIMIT 1", new String[]{Long.toString(fromMs), Long.toString(toMs)})) {

@@ -20,14 +20,13 @@ public class RideDetailActivity extends Activity {
         if (r == null) { db.close(); finish(); return; }
         RouteGeometry route = db.route(r.id);
         SpeedSeries scooter = db.scooterSpeeds(r.startMs, r.endMs, SPEED_BUCKET_MS);
+        SpeedSeries[] engine = db.engineSeries(r.startMs, r.endMs, SPEED_BUCKET_MS);
         int[] economyRange = db.economyAndRange(r.startMs, r.endMs);
         db.close();
 
         ZoneId zone = ZoneId.systemDefault();
-        ScrollView scroll = new ScrollView(this);
+        // The shared frame keeps the page clear of the status bar; padding inside the scroll let it slide under it.
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        Ui.padForSystemBars(root, Ui.dp(this, 16));
-        scroll.addView(root);
 
         String when = RideHistory.dayLabel(r.startMs, System.currentTimeMillis(), zone) + "  •  " + RideHistory.clock(r.startMs, zone)
                 + (r.recording() ? "  •  recording now" : " – " + RideHistory.clock(r.endMs, zone));
@@ -71,10 +70,18 @@ public class RideDetailActivity extends Activity {
                 new String[]{scooter.size() > 0 ? "speedometer" : "speedometer (no data)", "GPS"}), 12, Ui.SECONDARY);
         chartKey.setPadding(0, Ui.dp(this, 6), 0, 0); root.addView(chartKey);
 
+        TextView engineTitle = Ui.text(this, "ENGINE", 11, Ui.SECONDARY); engineTitle.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6)); root.addView(engineTitle);
+        EngineChartView engineChart = new EngineChartView(this);
+        engineChart.setData(r.startMs, r.endMs, engine[0], engine[1]);
+        root.addView(engineChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 180)));
+        TextView engineKey = Ui.text(this, Ui.legend(new int[]{Ui.TEAL, Ui.CORAL}, new String[]{
+                engine[0].size() > 0 ? String.format(Locale.ROOT, "RPM (peak %,.0f)", engine[0].max()) : "RPM", "throttle %"}), 12, Ui.SECONDARY);
+        engineKey.setPadding(0, Ui.dp(this, 6), 0, 0); root.addView(engineKey);
+
         String note = r.legacy() ? "Recorded before moving time and GPS coverage were measured."
                 : "partial".equals(r.scooterStatus) ? "The scooter's readings cover only part of this ride, so its distance is from GPS."
                 : "partial".equals(r.quality) ? "Parts of this ride's GPS recording were missing." : null;
         if (note != null) { TextView t = Ui.text(this, note, 13, Ui.SECONDARY); t.setPadding(0, Ui.dp(this, 14), 0, 0); root.addView(t); }
-        setContentView(scroll);
+        setContentView(Ui.screen(this, root, -1));
     }
 }

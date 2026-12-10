@@ -51,6 +51,10 @@ public final class RideMonitoringService extends Service implements LocationList
     // Latest scooter readings, and the odometer readings bracketing the current ride.
     private Double nativeOdometerKm, rideNativeStartKm, rideNativeEndKm;
     private Integer nativeSpeedKmh, nativeRangeKm, nativeEconomyKmpl;
+    // Engine readings for the riding screen, from TVS Connect's Jupiter frame layouts; null until a frame carries them.
+    private Integer nativeRpm, engineTempC, intakeTempC, instantKmpl, engineFault, serviceReminder;
+    private Float throttlePct, batteryVolts;
+    private long engineWall;
     private long nativeOdometerWall, nativeSpeedWall, rideNativeStartWall, rideNativeEndWall, lastNativePublishElapsed, lastScooterSampleElapsed;
     // Standby: GPS off until the scooter's Bluetooth link appears.
     private boolean gpsActive;
@@ -438,7 +442,16 @@ public final class RideMonitoringService extends Service implements LocationList
             long elapsed = SystemClock.elapsedRealtime();
             if (elapsed - lastScooterSampleElapsed >= SpeedSource.SCOOTER_SAMPLE_MS) { lastScooterSampleElapsed = elapsed; sampleScooterSpeed(now, elapsed, speed); }
         }
-        if (range != null) { nativeRangeKm = range; nativeEconomyKmpl = NativeTelemetry.averageEconomyKmpl(data); }
+        if (range != null) { nativeRangeKm = range; nativeEconomyKmpl = NativeTelemetry.averageEconomyKmpl(data); instantKmpl = NativeTelemetry.instantEconomyKmpl(data); }
+        Integer rpm = NativeTelemetry.rpm(data);
+        if (rpm != null) { nativeRpm = rpm; throttlePct = NativeTelemetry.throttlePercent(data); engineWall = now; }
+        Integer engineC = NativeTelemetry.engineTempC(data);
+        if (engineC != null) { engineTempC = engineC; intakeTempC = NativeTelemetry.intakeTempC(data); batteryVolts = NativeTelemetry.batteryVolts(data); }
+        Integer fault = NativeTelemetry.engineFaultCode(data);
+        if (fault != null) {
+            if (!fault.equals(engineFault) && fault != 0) db.addDiagnostic(rideId, "ENGINE_FAULT_CODE", "mil_code=" + fault);
+            engineFault = fault; serviceReminder = NativeTelemetry.serviceReminder(data);
+        }
         Double odometer = NativeTelemetry.odometerKm(data);
         if (odometer != null) {
             boolean changed = !odometer.equals(nativeOdometerKm);
@@ -524,6 +537,16 @@ public final class RideMonitoringService extends Service implements LocationList
                 .putExtra("native_odometer_wall_ms", nativeOdometerWall)
                 .putExtra("native_range_km", nativeRangeKm == null ? -1 : nativeRangeKm)
                 .putExtra("native_economy_kmpl", nativeEconomyKmpl == null ? -1 : nativeEconomyKmpl);
+        // Engine readings go out only while fresh, so a screen never shows a stale RPM after the link drops.
+        boolean engineLive = System.currentTimeMillis() - engineWall <= 5_000L && bleConnected;
+        i.putExtra("native_rpm", engineLive && nativeRpm != null ? nativeRpm : -1)
+                .putExtra("native_throttle", engineLive && throttlePct != null ? throttlePct : -1f)
+                .putExtra("native_engine_c", engineLive && engineTempC != null ? engineTempC : Integer.MIN_VALUE)
+                .putExtra("native_intake_c", engineLive && intakeTempC != null ? intakeTempC : Integer.MIN_VALUE)
+                .putExtra("native_battery_v", engineLive && batteryVolts != null ? batteryVolts : -1f)
+                .putExtra("native_instant_kmpl", engineLive && instantKmpl != null ? instantKmpl : -1)
+                .putExtra("native_engine_fault", engineFault == null ? 0 : engineFault)
+                .putExtra("native_service_due", serviceReminder == null ? 0 : serviceReminder);
         Double rideNative = rideId == null ? null : NativeTelemetry.rideDistanceKm(rideNativeStartKm, rideNativeEndKm);
         i.putExtra("ride_native_km", rideNative == null ? -1f : rideNative.floatValue());
         sendBroadcast(i);

@@ -23,7 +23,9 @@ public class MainActivity extends Activity {
     private static final int PERMISSION_REQUEST = 10, ENABLE_BLUETOOTH_REQUEST = 12;
     private final ZoneId zone = ZoneId.systemDefault();
     private TextView chipText, speed, speedSource, turnDistance, turnText, turnEta, turnArrow;
-    private TextView rideDistance, rideTime, rideRange, rideTop, rideAverage, rideOdometer;
+    private TextView rideDistance, rideTime, rideRange, rideTop, rideAverage, rideOdometer, rideRpm, rideThrottle, rideInstant, engineLine;
+    /** The scooter's own warnings, from its vehicle-state frame: an engine fault (MIL) code, or a service due. */
+    private int engineFault, serviceDue;
     // The odometer milestone, on Home's lime card and on Riding's lime line, both kept live from the scooter.
     private TextView milestoneValue, milestoneLabel, ridingMilestoneValue, ridingMilestoneLabel;
     private View milestoneFill, ridingMilestone;
@@ -45,6 +47,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             bleState = String.valueOf(intent.getStringExtra("ble_state")); gpsState = String.valueOf(intent.getStringExtra("gps_state"));
+            engineFault = intent.getIntExtra("native_engine_fault", 0); serviceDue = intent.getIntExtra("native_service_due", 0);
             String rideState = intent.getStringExtra("ride_state");
             updateChip();
             showRiding("Recording ride".equals(rideState));
@@ -297,7 +300,11 @@ public class MainActivity extends Activity {
         rideTop = addTile(second, "Top km/h", true); rideAverage = addTile(second, "Avg km/h", false); rideOdometer = addTile(second, "Odometer km", false);
         // Coral like the dot on the arc, so the tile explains the dot.
         rideTop.setTextColor(Ui.CORAL);
-        r.addView(first, Ui.below(this, 4)); r.addView(second, Ui.below(this, 10));
+        LinearLayout third = Ui.row(this);
+        rideRpm = addTile(third, "RPM", true); rideThrottle = addTile(third, "Throttle %", false); rideInstant = addTile(third, "km/l now", false);
+        r.addView(first, Ui.below(this, 4)); r.addView(second, Ui.below(this, 10)); r.addView(third, Ui.below(this, 10));
+        engineLine = Ui.label(this, "", 13, Ui.MUTED); engineLine.setGravity(Gravity.CENTER); engineLine.setPadding(0, Ui.dp(this, 10), 0, 0);
+        r.addView(engineLine, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout milestone = Ui.box(Ui.row(this), Ui.LIME, 20, 14); milestone.setGravity(Gravity.CENTER_VERTICAL);
         ridingMilestoneValue = Ui.number(this, "", 22, Ui.ON_LIME); milestone.addView(ridingMilestoneValue);
@@ -338,6 +345,17 @@ public class MainActivity extends Activity {
         float odo = i.getFloatExtra("native_odometer_km", -1);
         rideOdometer.setText(odo >= 0 ? String.format(Locale.ROOT, "%.1f", odo) : "–");
         if (odo >= 0) bindMilestone(odo);
+        int rpm = i.getIntExtra("native_rpm", -1), instant = i.getIntExtra("native_instant_kmpl", -1);
+        float throttle = i.getFloatExtra("native_throttle", -1f), volts = i.getFloatExtra("native_battery_v", -1f);
+        int engineC = i.getIntExtra("native_engine_c", Integer.MIN_VALUE), airC = i.getIntExtra("native_intake_c", Integer.MIN_VALUE);
+        rideRpm.setText(rpm >= 0 ? String.format(Locale.ROOT, "%,d", rpm) : "–");
+        rideThrottle.setText(throttle >= 0 ? String.format(Locale.ROOT, "%.0f", throttle) : "–");
+        rideInstant.setText(instant >= 0 ? Integer.toString(instant) : "–");
+        StringBuilder health = new StringBuilder();
+        if (engineC != Integer.MIN_VALUE) health.append("Engine ").append(engineC).append(" °C");
+        if (airC != Integer.MIN_VALUE) health.append(health.length() > 0 ? "  ·  " : "").append("Air ").append(airC).append(" °C");
+        if (volts >= 0) health.append(health.length() > 0 ? "  ·  " : "").append(String.format(Locale.ROOT, "Battery %.1f V", volts));
+        engineLine.setText(health);
         updateTurn();
     }
 
@@ -380,11 +398,13 @@ public class MainActivity extends Activity {
         boolean backupDue = DashboardText.backupDue(prefs().getLong(MoreActivity.PREF_LAST_BACKUP_MS, 0), System.currentTimeMillis()) && latestRide != null;
         boolean monitoringOff = !Monitoring.isOn(this);
         long pausedUntil = Monitoring.pausedUntil(this);
-        String key = monitoringOff + "" + btOff + saver + optimised + noHeartbeat + backupDue + pausedUntil;
+        String key = monitoringOff + "" + btOff + saver + optimised + noHeartbeat + backupDue + pausedUntil + engineFault + "/" + serviceDue;
         if (key.equals(warningKey)) return;
         warningKey = key;
         warnings.removeAllViews();
         if (monitoringOff) warning("Monitoring is off", "Rides are not recorded. Tap to turn it on.", this::turnOnMonitoring);
+        if (engineFault != 0) warning("Engine warning from the scooter", "It reports fault code " + engineFault + " (the MIL blink code). Have it checked at a service centre.", () -> {});
+        if (serviceDue != 0) warning("Service due", "The scooter's service reminder is on (code " + serviceDue + ").", () -> {});
         if (pausedUntil > 0 && !monitoringOff) {
             // Not a problem, so teal rather than amber.
             LinearLayout w = Ui.box(Ui.column(this), Ui.CARD, 18, 14);

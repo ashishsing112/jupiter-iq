@@ -27,9 +27,12 @@ public final class NativeTelemetry {
         return v != null && v.length >= minLength && (v[0] & 255) == 0x5A && (v[1] & 255) == id;
     }
 
-    /** {@code 5A 10} bytes 4–5, big-endian, in 0.1 km. */
+    /**
+     * {@code 5A 10} bytes 3–5, big-endian, in 0.1 km. TVS Connect's {@code JupiterSpeedOMeter1} reads three bytes; two
+     * (as before 10 Dec 2026) would have rolled over at 6,553.5 km.
+     */
     public static Double odometerKm(byte[] v) {
-        return isFrame(v, 0x10, 6) ? (((v[4] & 255) << 8) | (v[5] & 255)) / 10.0 : null;
+        return isFrame(v, 0x10, 6) ? (((v[3] & 255) << 16) | ((v[4] & 255) << 8) | (v[5] & 255)) / 10.0 : null;
     }
 
     /** {@code 5A 10} byte 2, km/h as shown on the speedometer (reads slightly above GPS at speed). */
@@ -42,9 +45,58 @@ public final class NativeTelemetry {
         return isFrame(v, 0x19, 9) ? v[8] & 255 : null;
     }
 
-    /** {@code 5A 19} byte 12, driving range in km. */
+    /** {@code 5A 19} bytes 11–12, distance to empty in km (two bytes, as TVS Connect reads it). */
     public static Integer rangeKm(byte[] v) {
-        return isFrame(v, 0x19, 13) ? v[12] & 255 : null;
+        return isFrame(v, 0x19, 13) ? ((v[11] & 255) << 8) | (v[12] & 255) : null;
+    }
+
+    // Fields below come from TVS Connect's Jupiter frame parsers (JupiterSpeedOMeter1–4) and were checked against the
+    // 9 Dec 2026 ride: RPM idles near 1,800 and levels off near 4,500 as the CVT holds it; engine temperature climbs
+    // from 19 to 99 °C; the battery dips to 10.5 V when the engine starts and charges at 14.6 V.
+
+    /** {@code 5A 10} bytes 17–18, engine RPM. */
+    public static Integer rpm(byte[] v) {
+        return isFrame(v, 0x10, 19) ? ((v[17] & 255) << 8) | (v[18] & 255) : null;
+    }
+
+    /** {@code 5A 10} byte 10, throttle opening in half-percent steps. */
+    public static Float throttlePercent(byte[] v) {
+        return isFrame(v, 0x10, 11) ? (v[10] & 255) / 2f : null;
+    }
+
+    /** {@code 5A 18} byte 8, engine temperature, sent as °C + 40 like the heartbeat's temperature. */
+    public static Integer engineTempC(byte[] v) {
+        return isFrame(v, 0x18, 9) ? (v[8] & 255) - 40 : null;
+    }
+
+    /** {@code 5A 18} byte 7, intake air temperature, °C + 40. */
+    public static Integer intakeTempC(byte[] v) {
+        return isFrame(v, 0x18, 8) ? (v[7] & 255) - 40 : null;
+    }
+
+    /** {@code 5A 18} byte 11, battery voltage in 0.1 V. */
+    public static Float batteryVolts(byte[] v) {
+        return isFrame(v, 0x18, 12) ? (v[11] & 255) / 10f : null;
+    }
+
+    /** {@code 5A 19} byte 9, fuel economy right now, km/l. */
+    public static Integer instantEconomyKmpl(byte[] v) {
+        return isFrame(v, 0x19, 10) ? v[9] & 255 : null;
+    }
+
+    /** {@code 5A 19} bytes 15–17, idle start-stop engine stops counted by the scooter. */
+    public static Integer idleStopCount(byte[] v) {
+        return isFrame(v, 0x19, 18) ? ((v[15] & 255) << 16) | ((v[16] & 255) << 8) | (v[17] & 255) : null;
+    }
+
+    /** {@code 5A 11} byte 4, service reminder; 0 when no service is due. */
+    public static Integer serviceReminder(byte[] v) {
+        return isFrame(v, 0x11, 5) ? v[4] & 255 : null;
+    }
+
+    /** {@code 5A 11} byte 8, engine fault (MIL) blink code; 0 when the engine reports no fault. */
+    public static Integer engineFaultCode(byte[] v) {
+        return isFrame(v, 0x11, 9) ? v[8] & 255 : null;
     }
 
     /** Distance between two odometer readings of one ride, or null if they cannot describe a ride. */

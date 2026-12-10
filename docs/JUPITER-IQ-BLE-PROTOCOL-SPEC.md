@@ -60,6 +60,54 @@ From TVS Connect's code (`BlePacketsProvider.sendJupiterMobileData`, `BluetoothU
 - **`5B 9C`:** WhatsApp, Facebook and Instagram unread counts, from TVS Connect's notification listener. Whether a Jupiter cluster shows these was not traced.
 - Weather, cricket, football and news screens (`sendWeatherScreenAndWeatherData` and others) use TVS's own online services.
 
+## Scooter frame fields from TVS Connect's parsers (10 December 2026)
+
+TVS Connect's `JupiterFrameIdentifier` maps `5A 10` → `JupiterSpeedOMeter1`, `5A 11` → `…2`, `5A 19` → `…3`, `5A 18` → `…4`, and `5A 37` → `JupiterCalibrationResponse`. Their `@ParsingMeta` offsets (1-based in the source; 0-based here), checked against the 9 Dec 2026 ride:
+- **`5A 10`:**
+  - 2 speed;
+  - 3–5 odometer (0.1 km);
+  - 6 fuel level (unit unknown);
+  - 7 average speed;
+  - 8 trip status;
+  - 9 top speed (0);
+  - 10 throttle (÷ 2, %);
+  - 11 backlight / BT pair;
+  - 12 location tag;
+  - 13 time to 60 km/h (fixed 0 or 150);
+  - 14–16 trip meter (0.1 km);
+  - 17–18 engine RPM.
+- **`5A 18`:**
+  - 2 engine load (0);
+  - 3–4 accumulated injection time;
+  - 5 manifold pressure (0);
+  - 7 intake air temperature (°C + 40);
+  - 8 engine temperature (°C + 40);
+  - 11 battery (0.1 V);
+  - 12–13 engine running time (0);
+  - 14–15 distance travelled (0);
+  - 16–17 injection volume (0).
+- **`5A 19`:**
+  - 2–4 idle start-stop duration (0);
+  - 5 OTA status;
+  - 8 average economy;
+  - 9 instant economy;
+  - 11–12 distance to empty;
+  - 15–17 idle start-stop count.
+- **`5A 11`:**
+  - 2 fuel-sensor failure;
+  - 3 vehicle state;
+  - 4 service reminder;
+  - 6 vehicle state 2 (bit 7: idle start-stop high/low);
+  - 7 software version (7);
+  - 8 MIL blink code;
+  - 9 vehicle model (163);
+  - 10 diagnostics;
+  - 11 ISG blink code;
+  - 12 turn indicators;
+  - 13 connector status.
+
+The temperature offset is inferred, not read from the code. Jupiter IQ decodes the live fields from v0.23.0.
+
 ## Decoder policy
 
 - Verified fields (odometer, economy, range) may be shown as scooter data. Speed is shown as scooter speed but labelled GPS-correlated in the evidence register.

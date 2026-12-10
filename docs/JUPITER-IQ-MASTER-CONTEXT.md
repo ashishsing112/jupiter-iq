@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.22.2-trip-row` (installed 10 December 2026)\
-**Version code:** 48 (database schema 8)\
+**Built version:** `0.23.0-engine-data` (installed 10 December 2026)\
+**Version code:** 49 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — sliding tabs, cuts between screens (v0.22.1, 10 December 2026)**
+## **Latest update — engine data from the scooter's own frames (v0.23.0, 10 December 2026)**
+
+An audit against TVS Connect's Jupiter parsers found live fields we never decoded: engine RPM and throttle (`5A 10`), engine and intake temperature and battery voltage (`5A 18`), instant economy and idle start-stop count (`5A 19`), service reminder and engine fault code (`5A 11`). Riding shows RPM, throttle, km/l and engine health, ride details have an RPM and throttle chart for every past ride, and Home warns on fault or service codes. The odometer (3 bytes) and range (2 bytes) are now read whole; the odometer would otherwise have rolled over at 6,553.5 km. See [JUPITER-IQ-v0.23.0-CHANGELOG.md](JUPITER-IQ-v0.23.0-CHANGELOG.md).
+
+## **Sliding tabs, cuts between screens (v0.22.1, 10 December 2026)**
 
 Screens change with a cut, and the tab bar's highlight slides from the tab left to the tab picked, in that direction, on the main tabs and on Home's Today / Week / Month. See [JUPITER-IQ-v0.22.1-CHANGELOG.md](JUPITER-IQ-v0.22.1-CHANGELOG.md).
 

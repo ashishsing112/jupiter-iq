@@ -5,8 +5,8 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.29.0-light-theme` (installed 10 December 2026)\
-**Version code:** 58 (database schema 8)\
+**Built version:** `0.29.1-aligned` (installed 10 December 2026)\
+**Version code:** 59 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
@@ -14,7 +14,7 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 ## **Latest update — light theme (v0.29.0, 10 December 2026)**
 
-Settings → Appearance offers System, Light or Dark. System, the default, follows the phone. Every screen extends `ThemedActivity`, which applies `Ui`'s light or dark palette before building, and rebuilds when the choice changes. Light mode uses plain OpenStreetMap tiles. See [JUPITER-IQ-v0.29.0-CHANGELOG.md](JUPITER-IQ-v0.29.0-CHANGELOG.md).
+Settings → Appearance offers System, Light or Dark. System, the default, follows the phone. Every screen extends `ThemedActivity`, which applies `Ui`'s light or dark palette before building, and rebuilds when the choice changes. Light mode uses plain OpenStreetMap tiles. v0.29.1 gives the streak card two clean lines and puts Stats' totals in Home's divided figure row. See [JUPITER-IQ-v0.29.0-CHANGELOG.md](JUPITER-IQ-v0.29.0-CHANGELOG.md).
 
 ## **Simpler More and Ride details (v0.28.0, 10 December 2026)**
 

@@ -216,6 +216,27 @@ final class Ui {
         return row;
     }
 
+    /**
+     * Figures side by side, each over its label, split by hairlines: Home's trip card and Stats' totals. Each column is
+     * a third of the card, so without the hairlines a short first figure left a gap that looked misaligned. The first
+     * figure lines up with the card's edge; the others clear their hairline.
+     */
+    static LinearLayout figureRow(Context c, String[] values, String[] labels, int[] colours) {
+        LinearLayout row = row(c);
+        for (int i = 0; i < values.length; i++) {
+            if (i > 0) row.addView(hairline(c), new LinearLayout.LayoutParams(dp(c, 1), -1));
+            LinearLayout col = column(c);
+            if (i > 0) col.setPadding(dp(c, 14), 0, 0, 0);
+            TextView v = number(c, values[i], 24, colours[i]); v.setSingleLine(true); col.addView(v);
+            TextView l = label(c, labels[i], 13, MUTED); l.setPadding(0, dp(c, 4), 0, 0); col.addView(l);
+            row.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        return row;
+    }
+
+    /** A one-pixel rule in the card's lighter shade, across a card or between figures. */
+    static View hairline(Context c) { View v = new View(c); v.setBackgroundColor(CARD_HI); return v; }
+
     /** The muted line under a row's title. */
     static TextView detail(Context c, CharSequence s) { return label(c, s, 13, MUTED); }
 

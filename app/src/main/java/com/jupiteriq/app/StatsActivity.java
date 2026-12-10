@@ -87,26 +87,16 @@ public class StatsActivity extends ThemedActivity {
         LinearLayout card = Ui.box(Ui.column(this), Ui.CARD, 24, 16);
         card.addView(Ui.number(this, RideHistory.distance(t.km), 44, Ui.INK));
         card.addView(Ui.label(this, "ridden " + periodName(period), 14, Ui.MUTED));
-        View rule = new View(this); rule.setBackgroundColor(Ui.BAR);
-        LinearLayout.LayoutParams ruleParams = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)); ruleParams.topMargin = Ui.dp(this, 14);
-        card.addView(rule, ruleParams);
-        LinearLayout row = Ui.row(this); row.setPadding(0, Ui.dp(this, 12), 0, 0);
-        row.addView(figure(Integer.toString(t.rides), t.rides == 1 ? "ride" : "rides", Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(figure(t.rides == 0 ? "–" : MainActivity.shortDuration(t.movingMs), "riding", Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
-        row.addView(figure(t.rides == 0 ? "–" : String.format(Locale.ROOT, "%.0f", top), "top km/h", Ui.CORAL), new LinearLayout.LayoutParams(0, -2, 1));
-        card.addView(row);
+        LinearLayout.LayoutParams ruleParams = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)); ruleParams.topMargin = Ui.dp(this, 16);
+        card.addView(Ui.hairline(this), ruleParams);
+        card.addView(Ui.figureRow(this,
+                new String[]{Integer.toString(t.rides), t.rides == 0 ? "–" : MainActivity.shortDuration(t.movingMs), t.rides == 0 ? "–" : String.format(Locale.ROOT, "%.0f", top)},
+                new String[]{t.rides == 1 ? "ride" : "rides", "riding", "top km/h"}, new int[]{Ui.INK, Ui.INK, Ui.CORAL}), Ui.below(this, 14));
         totals.addView(card);
         if (t.rides == 0) {
             TextView none = Ui.label(this, "No rides " + periodName(period) + " yet.", 14, Ui.MUTED); none.setPadding(0, Ui.dp(this, 14), 0, 0);
             totals.addView(none);
         }
-    }
-
-    private View figure(String value, String caption, int colour) {
-        LinearLayout f = Ui.column(this);
-        f.addView(Ui.number(this, value, 22, colour));
-        f.addView(Ui.label(this, caption, 12, Ui.MUTED));
-        return f;
     }
 
     private void bindHeadlines(Loaded l) {

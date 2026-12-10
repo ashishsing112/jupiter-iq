@@ -1,4 +1,4 @@
-# Jupiter IQ v0.29.0 Light theme
+# Jupiter IQ v0.29.0 Light theme (and v0.29.1)
 
 Build date: 10 December 2026  
 Package: `com.jupiteriq.app`  
@@ -49,3 +49,13 @@ Database schema: 8 (unchanged)
   - the Stop and exit dialog.
 - Switched back to System (the phone is in dark mode). Home, Stats, More and Settings came back dark, as before.
 - Not yet seen: the Riding screen in light, which needs a ride, and the phone switching mode on its own while the app is open.
+
+## v0.29.1: streak card and figure rows aligned
+
+Version code 59. Two layout problems the rider pointed out:
+
+- **Ride streak card.** It was one sentence that started with the big number and carried on in small text: "11 · day riding streak · ride tomorrow to make it" wrapped and left "12" alone on a second line. Now the number sits beside two short lines: **day riding streak** in bold, and "Ride tomorrow to make it 12" (or "Ride today to keep it going") smaller and slightly faded. Neither line wraps.
+- **Stats totals.** The figures under "ridden this week" each took a third of the card with no dividers, so a short "14" left a wide gap before "1h 50m" and the spacing looked uneven. Home's trip card has hairlines between its figures, which make the thirds read as columns. Both cards now share `Ui.figureRow`, the divided row, and `Ui.hairline`.
+- Home said "trips" while Stats and the Rides tab said "rides". Home's trip card and its "Today · 3 rides" line now say rides.
+
+Verified on the phone in dark and light: Home's trip card and streak, and Stats' totals. 117/117 tests, lint 0 errors.

@@ -182,27 +182,14 @@ public class MainActivity extends ThemedActivity {
         tripCard.addView(Ui.label(this, period == 0 ? "ridden today" : period == 1 ? "ridden this week" : "ridden this month", 14, Ui.MUTED));
         // One row of figures inside the card, split by hairlines: boxes inside the box looked cluttered, a lime block
         // outshouted the kilometres, and a wrapped "1h 23m" stretched every tile.
-        LinearLayout stats = Ui.row(this);
-        stats.addView(stat(Integer.toString(t.rides), t.rides == 1 ? "trip" : "trips", Ui.INK, false), new LinearLayout.LayoutParams(0, -2, 1));
-        stats.addView(hairline(), new LinearLayout.LayoutParams(Ui.dp(this, 1), -1));
-        stats.addView(stat(t.movingMs > 0 ? shortDuration(t.movingMs) : "–", "riding", Ui.INK, true), new LinearLayout.LayoutParams(0, -2, 1));
-        stats.addView(hairline(), new LinearLayout.LayoutParams(Ui.dp(this, 1), -1));
-        stats.addView(stat(homePerKm == null ? "–" : String.format(Locale.ROOT, "₹%.0f", t.km * homePerKm), "fuel, approx.", Ui.LIME, true), new LinearLayout.LayoutParams(0, -2, 1));
-        View rule = hairline();
-        tripCard.addView(rule, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)) {{ topMargin = Ui.dp(MainActivity.this, 16); }});
+        LinearLayout stats = Ui.figureRow(this,
+                new String[]{Integer.toString(t.rides), t.movingMs > 0 ? shortDuration(t.movingMs) : "–", homePerKm == null ? "–" : String.format(Locale.ROOT, "₹%.0f", t.km * homePerKm)},
+                new String[]{t.rides == 1 ? "ride" : "rides", "riding", "fuel, approx."}, new int[]{Ui.INK, Ui.INK, Ui.LIME});
+        LinearLayout.LayoutParams ruleParams = new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)); ruleParams.topMargin = Ui.dp(this, 16);
+        tripCard.addView(Ui.hairline(this), ruleParams);
         tripCard.addView(stats, Ui.below(this, 14));
     }
 
-    /** A figure over its label, left-aligned so the first lines up with the kilometres; the others clear their hairline. */
-    private View stat(String value, String label, int colour, boolean afterRule) {
-        LinearLayout col = Ui.column(this);
-        if (afterRule) col.setPadding(Ui.dp(this, 14), 0, 0, 0);
-        TextView v = Ui.number(this, value, 24, colour); v.setSingleLine(true); col.addView(v);
-        TextView l = Ui.label(this, label, 13, Ui.MUTED); l.setPadding(0, Ui.dp(this, 4), 0, 0); col.addView(l);
-        return col;
-    }
-
-    private View hairline() { View v = new View(this); v.setBackgroundColor(Ui.CARD_HI); return v; }
 
     /** The last seven days; tap a day to see its distance and trips. */
     private void bindWeek() {
@@ -213,7 +200,7 @@ public class MainActivity extends ThemedActivity {
         long dayMs = RideHistory.startOfDay(now, zone) - (6 - selectedDay) * 86_400_000L + 43_200_000L;
         LinearLayout head = Ui.row(this); head.setGravity(Gravity.BOTTOM);
         String day = selectedDay == 6 ? "Today" : RideHistory.dayLabel(dayMs, now, zone);
-        head.addView(Ui.label(this, day + " · " + trips[selectedDay] + (trips[selectedDay] == 1 ? " trip" : " trips"), 14, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(Ui.label(this, day + " · " + trips[selectedDay] + (trips[selectedDay] == 1 ? " ride" : " rides"), 14, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
         head.addView(Ui.number(this, String.format(Locale.ROOT, "%.1f km", km[selectedDay]), 26, Ui.INK));
         weekCard.addView(head);
         weekCard.addView(Ui.bars(this, km, RidingStats.lastSevenDayLabels(now, zone), selectedDay, Ui.TEAL, 64, i -> { selectedDay = i; bindWeek(); }), Ui.below(this, 12));
@@ -222,9 +209,13 @@ public class MainActivity extends ThemedActivity {
 
     private View streakStrip(int streak, boolean rodeToday) {
         LinearLayout strip = Ui.box(Ui.row(this), Ui.CORAL, 20, 14); strip.setGravity(Gravity.CENTER_VERTICAL);
-        TextView count = Ui.number(this, Integer.toString(streak), 30, Ui.ON_CORAL); count.setIncludeFontPadding(true); strip.addView(count);
-        TextView words = Ui.label(this, "day riding streak · " + (rodeToday ? "ride tomorrow to make it " + (streak + 1) : "ride today to keep it going"), 14, Ui.ON_CORAL);
-        words.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        TextView count = Ui.number(this, Integer.toString(streak), 36, Ui.ON_CORAL); count.setIncludeFontPadding(true); strip.addView(count);
+        // Two short lines beside the number. One sentence running on from it wrapped and left "12" alone on a line.
+        LinearLayout words = Ui.column(this); words.setPadding(Ui.dp(this, 14), 0, 0, 0);
+        TextView what = Ui.label(this, "day riding streak", 16, Ui.ON_CORAL); what.setTypeface(Ui.NUMBERS);
+        words.addView(what);
+        TextView next = Ui.label(this, rodeToday ? "Ride tomorrow to make it " + (streak + 1) : "Ride today to keep it going", 13, Ui.alpha(Ui.ON_CORAL, 0xD9));
+        next.setPadding(0, Ui.dp(this, 2), 0, 0); words.addView(next);
         strip.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         return strip;
     }

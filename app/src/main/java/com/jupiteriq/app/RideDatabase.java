@@ -411,6 +411,21 @@ public final class RideDatabase extends SQLiteOpenHelper {
         return profile;
     }
 
+    /** How the ride's engine warmed up, from its engine temperature readings, or null without enough of them. */
+    public synchronized WarmUp warmUp(RideRecord r) {
+        long end = r.recording() ? System.currentTimeMillis() : r.endMs;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT timestamp_ms,hex FROM telemetry WHERE frame_type='5A18' AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms",
+                new String[]{Long.toString(r.startMs - WarmUp.LEAD_MS), Long.toString(end)})) {
+            long[] t = new long[c.getCount()]; int[] engine = new int[c.getCount()]; int n = 0;
+            while (c.moveToNext()) {
+                Integer celsius = NativeTelemetry.engineTempC(HistoricalCaptureImporter.decodeHex(c.getString(1)));
+                if (celsius == null) continue;
+                t[n] = c.getLong(0); engine[n] = celsius; n++;
+            }
+            return WarmUp.of(r.id, r.startMs, end, java.util.Arrays.copyOf(t, n), java.util.Arrays.copyOf(engine, n));
+        }
+    }
+
     /** Fuel economy (km/l) and range (km) from the last {@code 5A 19} frame in the window, or null. */
     public synchronized int[] economyAndRange(long fromMs, long toMs) {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT hex FROM telemetry WHERE frame_type='5A19' AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms DESC LIMIT 1", new String[]{Long.toString(fromMs), Long.toString(toMs)})) {

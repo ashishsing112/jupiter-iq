@@ -23,6 +23,7 @@ public class RideDetailActivity extends Activity {
         SpeedSeries[] engine = db.engineSeries(r.startMs, r.endMs, SPEED_BUCKET_MS);
         int[] economyRange = db.economyAndRange(r.startMs, r.endMs);
         RidingProfile profile = db.ridingProfile(r.startMs, r.endMs);
+        WarmUp warmUp = db.warmUp(r);
         db.close();
 
         ZoneId zone = ZoneId.systemDefault();
@@ -80,6 +81,14 @@ public class RideDetailActivity extends Activity {
         TextView engineKey = Ui.text(this, Ui.legend(new int[]{Ui.TEAL, Ui.CORAL}, new String[]{
                 engine[0].size() > 0 ? String.format(Locale.ROOT, "RPM (peak %,.0f)", engine[0].max()) : "RPM", "throttle %"}), 12, Ui.SECONDARY);
         engineKey.setPadding(0, Ui.dp(this, 6), 0, 0); root.addView(engineKey);
+
+        if (warmUp != null) {
+            TextView warmTitle = Ui.text(this, "ENGINE TEMPERATURE", 11, Ui.SECONDARY); warmTitle.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6)); root.addView(warmTitle);
+            WarmUpChartView warmChart = new WarmUpChartView(this, true);
+            warmChart.setData(java.util.Collections.singletonList(warmUp), new int[]{Ui.TEAL}, new float[]{2}, warmUp.minutes[warmUp.minutes.length - 1]);
+            root.addView(warmChart, new LinearLayout.LayoutParams(-1, Ui.dp(this, 160)));
+            TextView warmWords = Ui.text(this, warmUp.describe(), 13, Ui.SECONDARY); warmWords.setPadding(0, Ui.dp(this, 6), 0, 0); root.addView(warmWords);
+        }
 
         String note = r.legacy() ? "Recorded before moving time and GPS coverage were measured."
                 : "partial".equals(r.scooterStatus) ? "The scooter's readings cover only part of this ride, so its distance is from GPS."

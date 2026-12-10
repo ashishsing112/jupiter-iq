@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.25.0-riding-charts` (installed 10 December 2026)\
-**Version code:** 54 (database schema 8)\
+**Built version:** `0.26.0-warm-up` (installed 10 December 2026)\
+**Version code:** 55 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — riding charts (v0.25.0, 10 December 2026)**
+## **Latest update — engine warm-up (v0.26.0, 10 December 2026)**
+
+History shows each recent ride's engine temperature for its first 15 minutes against 80 °C. Ride details show the whole curve. From cold the engine takes about 6 minutes to reach 80 °C, and the four short morning rides of 7–8 December ended before it did. See [JUPITER-IQ-v0.26.0-CHANGELOG.md](JUPITER-IQ-v0.26.0-CHANGELOG.md).
+
+## **Riding charts (v0.25.0, 10 December 2026)**
 
 History shows where riding time goes (stopped, under 20, 20–39, 40+ km/h) and fuel economy by speed, both from the scooter's own frames; each ride's details have their own time ring. Across the rides so far, 23% of riding time was stopped, and economy peaks at 57 km/l at 40–49 km/h. See [JUPITER-IQ-v0.25.0-CHANGELOG.md](JUPITER-IQ-v0.25.0-CHANGELOG.md).
 

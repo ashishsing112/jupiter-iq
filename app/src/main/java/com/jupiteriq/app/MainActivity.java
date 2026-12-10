@@ -176,12 +176,29 @@ public class MainActivity extends Activity {
         TextView km = Ui.number(this, String.format(Locale.ROOT, t.km < 100 ? "%.1f km" : "%.0f km", t.km), 60, Ui.INK);
         km.setIncludeFontPadding(true); km.setPadding(0, Ui.dp(this, 14), 0, 0); tripCard.addView(km);
         tripCard.addView(Ui.label(this, period == 0 ? "ridden today" : period == 1 ? "ridden this week" : "ridden this month", 14, Ui.MUTED));
-        LinearLayout tiles = Ui.row(this);
-        tiles.addView(Ui.tile(this, "Trips", Integer.toString(t.rides), Ui.CARD_HI, Ui.INK, Ui.MUTED), Ui.share(this, true));
-        tiles.addView(Ui.tile(this, "Riding", t.movingMs > 0 ? shortDuration(t.movingMs) : "–", Ui.CARD_HI, Ui.INK, Ui.MUTED), Ui.share(this, false));
-        tiles.addView(Ui.tile(this, "Fuel cost", homePerKm == null ? "–" : String.format(Locale.ROOT, "≈ ₹%.0f", t.km * homePerKm), Ui.LIME, Ui.ON_LIME, Ui.ON_LIME), Ui.share(this, false));
-        tripCard.addView(tiles, Ui.below(this, 14));
+        // One row of figures inside the card, split by hairlines: boxes inside the box looked cluttered, a lime block
+        // outshouted the kilometres, and a wrapped "1h 23m" stretched every tile.
+        LinearLayout stats = Ui.row(this);
+        stats.addView(stat(Integer.toString(t.rides), t.rides == 1 ? "trip" : "trips", Ui.INK, false), new LinearLayout.LayoutParams(0, -2, 1));
+        stats.addView(hairline(), new LinearLayout.LayoutParams(Ui.dp(this, 1), -1));
+        stats.addView(stat(t.movingMs > 0 ? shortDuration(t.movingMs) : "–", "riding", Ui.INK, true), new LinearLayout.LayoutParams(0, -2, 1));
+        stats.addView(hairline(), new LinearLayout.LayoutParams(Ui.dp(this, 1), -1));
+        stats.addView(stat(homePerKm == null ? "–" : String.format(Locale.ROOT, "₹%.0f", t.km * homePerKm), "fuel, approx.", Ui.LIME, true), new LinearLayout.LayoutParams(0, -2, 1));
+        View rule = hairline();
+        tripCard.addView(rule, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)) {{ topMargin = Ui.dp(MainActivity.this, 16); }});
+        tripCard.addView(stats, Ui.below(this, 14));
     }
+
+    /** A figure over its label, left-aligned so the first lines up with the kilometres; the others clear their hairline. */
+    private View stat(String value, String label, int colour, boolean afterRule) {
+        LinearLayout col = Ui.column(this);
+        if (afterRule) col.setPadding(Ui.dp(this, 14), 0, 0, 0);
+        TextView v = Ui.number(this, value, 24, colour); v.setSingleLine(true); col.addView(v);
+        TextView l = Ui.label(this, label, 13, Ui.MUTED); l.setPadding(0, Ui.dp(this, 4), 0, 0); col.addView(l);
+        return col;
+    }
+
+    private View hairline() { View v = new View(this); v.setBackgroundColor(Ui.CARD_HI); return v; }
 
     /** The last seven days; tap a day to see its distance and trips. */
     private void bindWeek() {

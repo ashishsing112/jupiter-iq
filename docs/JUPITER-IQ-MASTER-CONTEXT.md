@@ -5,16 +5,20 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.27.0-stats-tab` (installed 10 December 2026)\
-**Version code:** 56 (database schema 8)\
+**Built version:** `0.28.0-simpler-more` (installed 10 December 2026)\
+**Version code:** 57 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — Stats tab (v0.27.0, 10 December 2026)**
+## **Latest update — simpler More and Ride details (v0.28.0, 10 December 2026)**
 
-The tabs are now Home · Rides · Stats · Navigate · More. Stats has a Week / Month / All time switch, totals, and three headline cards with small charts: time stopped, best economy and warm-up. "Detailed stats" opens the full charts. Rides is just the ride list. All the text is recalculated from the chosen period. Next, as agreed: simplify More into Settings and Advanced and restyle Ride details; then a light theme. See [JUPITER-IQ-v0.27.0-CHANGELOG.md](JUPITER-IQ-v0.27.0-CHANGELOG.md).
+More is now six cards: Fuel log, Let TVS Connect use the scooter, Your data, Settings, Advanced, and Stop and exit. Backup, restore, export and free up space are on Your data; the on/off settings on Settings; the scooter picker, Bluetooth intelligence and Trip A check on Advanced. Ride details is all cards. Next, as agreed: a light theme, with the choice on Settings. See [JUPITER-IQ-v0.28.0-CHANGELOG.md](JUPITER-IQ-v0.28.0-CHANGELOG.md).
+
+## **Stats tab (v0.27.0, 10 December 2026)**
+
+The tabs are now Home · Rides · Stats · Navigate · More. Stats has a Week / Month / All time switch, totals, and three headline cards with small charts: time stopped, best economy and warm-up. "Detailed stats" opens the full charts. Rides is just the ride list. All the text is recalculated from the chosen period. See [JUPITER-IQ-v0.27.0-CHANGELOG.md](JUPITER-IQ-v0.27.0-CHANGELOG.md).
 
 ## **Engine warm-up (v0.26.0, 10 December 2026)**
 

@@ -27,6 +27,9 @@
  <activity android:name=".NavigateActivity" android:exported="false"/>
 <activity android:name=".StatsActivity" android:exported="false"/>
 <activity android:name=".StatsDetailActivity" android:exported="false"/>
+<activity android:name=".DataActivity" android:exported="false"/>
+<activity android:name=".SettingsActivity" android:exported="false"/>
+<activity android:name=".AdvancedActivity" android:exported="false"/>
  <service android:name=".RideMonitoringService" android:exported="false" android:foregroundServiceType="location"/>
  <service android:name=".MapsNavigationListener" android:exported="true" android:label="Jupiter IQ turn arrows" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
  </application>

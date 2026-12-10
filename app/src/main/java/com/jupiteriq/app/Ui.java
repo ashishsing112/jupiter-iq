@@ -157,6 +157,35 @@ final class Ui {
         return box;
     }
 
+    /**
+     * A tappable card: a title, an optional line beneath, and a chevron when it opens another screen. The lists on
+     * More, Settings and Advanced are made of these; {@code detail} is the caller's, so it can change later.
+     */
+    static LinearLayout navRow(Context c, String title, TextView detail, boolean chevron, Runnable onTap) {
+        return navRow(c, title, INK, detail, chevron, onTap);
+    }
+
+    /** {@link #navRow} with the title in a colour of its own, amber for Stop and exit. */
+    static LinearLayout navRow(Context c, String title, int titleColour, TextView detail, boolean chevron, Runnable onTap) {
+        LinearLayout row = box(row(c), CARD, 22, 16); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setForeground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22FFFFFF), null, rounded(c, INK, 22)));
+        LinearLayout words = column(c);
+        words.addView(label(c, title, 16, titleColour));
+        if (detail != null) { detail.setPadding(0, dp(c, 2), 0, 0); words.addView(detail); }
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        if (chevron) row.addView(label(c, "›", 24, MUTED));
+        row.setOnClickListener(v -> onTap.run());
+        return row;
+    }
+
+    /** The muted line under a row's title. */
+    static TextView detail(Context c, CharSequence s) { return label(c, s, 13, MUTED); }
+
+    /** A small heading over a group of rows. */
+    static TextView section(Context c, String s) {
+        TextView t = label(c, s, 13, MUTED); t.setPadding(dp(c, 4), dp(c, 22), 0, dp(c, 8)); return t;
+    }
+
     /** Lays stats out two to a row. */
     static void statGrid(LinearLayout parent, View... stats) {
         for (int i = 0; i < stats.length; i += 2) {

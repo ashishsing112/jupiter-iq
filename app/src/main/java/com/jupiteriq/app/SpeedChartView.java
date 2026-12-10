@@ -18,7 +18,7 @@ public final class SpeedChartView extends View {
         super(context);
         line.setStyle(Paint.Style.STROKE); line.setStrokeJoin(Paint.Join.ROUND);
         grid.setColor(RouteView.gridColour()); grid.setStrokeWidth(1);
-        label.setColor(0xFF9AA5B1); label.setTextSize(dp(11));
+        label.setColor(Ui.MUTED); label.setTextSize(dp(11));
     }
 
     public void setData(long fromMs, long toMs, SpeedSeries scooter, SpeedSeries gps) {
@@ -26,7 +26,6 @@ public final class SpeedChartView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        canvas.drawColor(0xFF15191E);
         if (scooter == null || gps == null) return;
         float left = dp(34), right = getWidth() - dp(10), top = dp(10), bottom = getHeight() - dp(22);
         float top20 = (float) (Math.ceil(Math.max(20, Math.max(scooter.max(), gps.max())) / 20.0) * 20);

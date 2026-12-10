@@ -28,7 +28,6 @@ public final class EngineChartView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        canvas.drawColor(0xFF15191E);
         if (rpm == null || rpm.size() == 0) {
             label.setTextAlign(Paint.Align.CENTER); canvas.drawText("No engine readings for this ride", getWidth() / 2f, getHeight() / 2f, label);
             return;

@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
         boolean btOff = bluetoothOff();
         boolean saver = power != null && power.isPowerSaveMode(), optimised = power != null && !power.isIgnoringBatteryOptimizations(getPackageName());
         boolean noHeartbeat = !prefs().getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false);
-        boolean backupDue = DashboardText.backupDue(prefs().getLong(MoreActivity.PREF_LAST_BACKUP_MS, 0), System.currentTimeMillis()) && latestRide != null;
+        boolean backupDue = DashboardText.backupDue(prefs().getLong(DataActivity.PREF_LAST_BACKUP_MS, 0), System.currentTimeMillis()) && latestRide != null;
         boolean monitoringOff = !Monitoring.isOn(this);
         long pausedUntil = Monitoring.pausedUntil(this);
         String key = monitoringOff + "" + btOff + saver + optimised + noHeartbeat + backupDue + pausedUntil + engineFault + "/" + serviceDue;
@@ -420,7 +420,7 @@ public class MainActivity extends Activity {
         else if (optimised) warning("Battery optimisation is on", "Android may pause recording in the background. Tap and set Jupiter IQ to Unrestricted.", this::openBatterySettings);
         if (noHeartbeat) warning("Status heartbeat is off", "The scooter sends no speed, odometer or fuel data. Tap to turn it on.",
                 () -> startActivity(new Intent(this, BluetoothIntelligenceActivity.class)));
-        if (backupDue) warning("No backup in two weeks", "Tap to back up your rides.", () -> startActivity(new Intent(this, MoreActivity.class)));
+        if (backupDue) warning("No backup in two weeks", "Tap to back up your rides.", () -> startActivity(new Intent(this, DataActivity.class)));
     }
 
     private void warning(String title, String text, Runnable fix) {

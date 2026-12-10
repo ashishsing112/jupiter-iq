@@ -16,16 +16,14 @@ import java.util.List;
 final class WarmUpChartView extends View {
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), grid = new Paint(), warm = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
-    private final boolean filled;
     private boolean mini;
     private List<WarmUp> rides = new ArrayList<>();
     private int[] colours = new int[0];
     private float[] widths = new float[0];
     private float maxMinutes = 1;
 
-    WarmUpChartView(Context c, boolean filled) {
+    WarmUpChartView(Context c) {
         super(c);
-        this.filled = filled;
         line.setStyle(Paint.Style.STROKE); line.setStrokeJoin(Paint.Join.ROUND); line.setStrokeCap(Paint.Cap.ROUND);
         grid.setColor(RouteView.gridColour()); grid.setStrokeWidth(1);
         warm.setColor(Ui.AMBER); warm.setStyle(Paint.Style.STROKE); warm.setStrokeWidth(Ui.dp(c, 1.5f));
@@ -56,7 +54,7 @@ final class WarmUpChartView extends View {
             colours[i] = latest ? Ui.TEAL : cold ? Ui.CORAL : 0x668C95A6;
             widths[i] = latest ? 2.5f : cold ? 2f : 1.5f;
         }
-        WarmUpChartView chart = new WarmUpChartView(c, false);
+        WarmUpChartView chart = new WarmUpChartView(c);
         chart.mini = mini;
         chart.setData(drawn, colours, widths, 15);
         return chart;
@@ -81,7 +79,6 @@ final class WarmUpChartView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (filled) canvas.drawColor(0xFF15191E);
         if (rides.isEmpty()) return;
         int peak = WarmUp.WARM_C;
         for (WarmUp w : rides) peak = Math.max(peak, w.maxC);

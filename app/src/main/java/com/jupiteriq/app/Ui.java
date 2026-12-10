@@ -36,7 +36,7 @@ final class Ui {
     static TextView title(Context c, String s) { TextView t = number(c, s, 32, INK); t.setIncludeFontPadding(true); return t; }
 
     /**
-     * The frame every main screen shares: the page scrolls above, and for the four tab screens the tab bar stays at
+     * The frame every main screen shares: the page scrolls above, and for the five tab screens the tab bar stays at
      * the bottom. {@code activeTab} -1 leaves the bar out.
      */
     static View screen(android.app.Activity a, View content, int activeTab) {
@@ -52,14 +52,14 @@ final class Ui {
     static final String EXTRA_FROM_TAB = "from_tab";
 
     /**
-     * Home, History, Navigate, More. Screens change with a cut, and the highlight slides along the bar from the tab the
-     * rider left to the one they picked, in that direction. Home is the bottom of the back stack, so moving between the
-     * other three replaces the screen instead of piling them up.
+     * Home, Rides, Stats, Navigate, More. Screens change with a cut, and the highlight slides along the bar from the tab
+     * the rider left to the one they picked, in that direction. Home is the bottom of the back stack, so moving between
+     * the other four replaces the screen instead of piling them up.
      */
     @SuppressWarnings("deprecation")
     static Segmented navBar(android.app.Activity a, int active) {
-        Class<?>[] targets = {MainActivity.class, HistoryActivity.class, NavigateActivity.class, MoreActivity.class};
-        Segmented bar = new Segmented(a, new String[]{"Home", "History", "Navigate", "More"}, active, CARD, 48, index -> {
+        Class<?>[] targets = {MainActivity.class, HistoryActivity.class, StatsActivity.class, NavigateActivity.class, MoreActivity.class};
+        Segmented bar = new Segmented(a, new String[]{"Home", "Rides", "Stats", "Navigate", "More"}, active, CARD, 48, index -> {
             android.content.Intent go = new android.content.Intent(a, targets[index]).putExtra(EXTRA_FROM_TAB, active);
             if (index == 0) go.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
             a.startActivity(go);

@@ -56,7 +56,7 @@ public class MoreActivity extends Activity {
                 + "Every app-visible Bluetooth payload is preserved before decoding. Nothing leaves the phone unless you export or back it up; with maps on, "
                 + "OpenStreetMap is asked for the map tiles of the area a ride map shows, never for your rides.", 13, Ui.SECONDARY));
         root.addView(Ui.text(this, "Jupiter IQ " + Ui.version(this) + "  •  database schema " + RideDatabase.SCHEMA_VERSION, 13, Ui.SECONDARY));
-        setContentView(Ui.screen(this, root, 3));
+        setContentView(Ui.screen(this, root, 4));
     }
 
     @Override protected void onResume() { super.onResume(); updateLabels(); }

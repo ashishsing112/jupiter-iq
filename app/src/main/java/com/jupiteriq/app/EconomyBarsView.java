@@ -25,12 +25,13 @@ final class EconomyBarsView extends View {
     private final double[] kmpl;
     private final int best;
     private final IntConsumer onTap;
+    private final boolean mini;
     private int selected = -1;
     private float progress;
 
     private EconomyBarsView(Context c, RidingProfile p, IntConsumer onTap) {
         super(c);
-        this.onTap = onTap;
+        this.onTap = onTap; this.mini = onTap == null;
         List<Integer> shown = new ArrayList<>();
         for (int b = 1; b < RidingProfile.ECONOMY_BANDS; b++) if (p.economy(b) != null) shown.add(b);
         bands = new int[shown.size()]; kmpl = new double[shown.size()];
@@ -43,6 +44,9 @@ final class EconomyBarsView extends View {
         grow.addUpdateListener(a -> { progress = (float) a.getAnimatedValue(); invalidate(); });
         grow.start();
     }
+
+    /** The bars alone, without figures or labels, for Stats' headline card. */
+    static EconomyBarsView mini(Context c, RidingProfile p) { return new EconomyBarsView(c, p, null); }
 
     /** A card with the bars and what they say, or null when no speed has enough economy readings. */
     static LinearLayout card(Context c, RidingProfile p, String title) {
@@ -62,7 +66,7 @@ final class EconomyBarsView extends View {
 
     @SuppressLint("ClickableViewAccessibility") // the card's caption carries the same figures for every bar
     @Override public boolean onTouchEvent(MotionEvent e) {
-        if (bands.length == 0) return false;
+        if (bands.length == 0 || mini) return false;
         if (e.getAction() == MotionEvent.ACTION_DOWN) return true;
         if (e.getAction() != MotionEvent.ACTION_UP) return super.onTouchEvent(e);
         int i = (int) Math.max(0, Math.min(bands.length - 1, e.getX() / (getWidth() / (float) bands.length)));
@@ -74,7 +78,7 @@ final class EconomyBarsView extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         if (bands.length == 0) return;
-        float valueRoom = Ui.dp(getContext(), 26), labelRoom = Ui.dp(getContext(), 24), gap = Ui.dp(getContext(), 8);
+        float valueRoom = mini ? 0 : Ui.dp(getContext(), 26), labelRoom = mini ? 0 : Ui.dp(getContext(), 24), gap = Ui.dp(getContext(), mini ? 4 : 8);
         float top = valueRoom, bottom = getHeight() - labelRoom, slot = getWidth() / (float) bands.length;
         double max = 0, min = Double.MAX_VALUE;
         for (double k : kmpl) { max = Math.max(max, k); min = Math.min(min, k); }
@@ -85,8 +89,9 @@ final class EconomyBarsView extends View {
             float left = i * slot + gap / 2, right = (i + 1) * slot - gap / 2;
             rect.set(left, bottom - Math.max(h, Ui.dp(getContext(), 6)), right, bottom);
             bar.setColor(isBest ? Ui.LIME : isSelected ? Ui.TEAL : Ui.BAR);
-            float r = Ui.dp(getContext(), 8);
+            float r = Ui.dp(getContext(), mini ? 4 : 8);
             canvas.drawRoundRect(rect, r, r, bar);
+            if (mini) continue;
             value.setColor(isBest ? Ui.LIME : isSelected ? Ui.TEAL : Ui.INK);
             value.setAlpha(Math.round(255 * progress));
             canvas.drawText(String.format(Locale.ROOT, "%.0f", kmpl[i]), (left + right) / 2, rect.top - Ui.dp(getContext(), 7), value);

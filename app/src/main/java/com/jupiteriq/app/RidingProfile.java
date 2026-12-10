@@ -70,13 +70,20 @@ final class RidingProfile {
     /** The slowest band with enough readings, or -1. */
     int slowestBand() { for (int b = 1; b < ECONOMY_BANDS; b++) if (economy(b) != null) return b; return -1; }
 
+    /** How much better the best band is than the slowest, in percent, or null without two bands to compare. */
+    Long percentMoreThanSlowest() {
+        int best = bestBand(), slow = slowestBand();
+        if (best < 0 || slow == best) return null;
+        long more = Math.round(100 * (economy(best) / economy(slow) - 1));
+        return more > 0 ? more : null;
+    }
+
     /** "Best at 40–49 km/h: 57 km/l, 24% more than at 10–19 km/h.", or null without two bands to compare. */
     String economyTakeaway() {
         int best = bestBand(), slow = slowestBand();
         if (best < 0) return null;
         String head = String.format(Locale.ROOT, "Best at %s: %.0f km/l", economyBandRange(best), economy(best));
-        if (slow == best) return head + ".";
-        long more = Math.round(100 * (economy(best) / economy(slow) - 1));
-        return more <= 0 ? head + "." : String.format(Locale.ROOT, "%s, %d%% more than at %s.", head, more, economyBandRange(slow));
+        Long more = percentMoreThanSlowest();
+        return more == null ? head + "." : String.format(Locale.ROOT, "%s, %d%% more than at %s.", head, more, economyBandRange(slow));
     }
 }

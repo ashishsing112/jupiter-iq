@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.26.0-warm-up` (installed 10 December 2026)\
-**Version code:** 55 (database schema 8)\
+**Built version:** `0.27.0-stats-tab` (installed 10 December 2026)\
+**Version code:** 56 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — engine warm-up (v0.26.0, 10 December 2026)**
+## **Latest update — Stats tab (v0.27.0, 10 December 2026)**
+
+The tabs are now Home · Rides · Stats · Navigate · More. Stats has a Week / Month / All time switch, totals, and three headline cards with small charts: time stopped, best economy and warm-up. "Detailed stats" opens the full charts. Rides is just the ride list. All the text is recalculated from the chosen period. Next, as agreed: simplify More into Settings and Advanced and restyle Ride details; then a light theme. See [JUPITER-IQ-v0.27.0-CHANGELOG.md](JUPITER-IQ-v0.27.0-CHANGELOG.md).
+
+## **Engine warm-up (v0.26.0, 10 December 2026)**
 
 History shows each recent ride's engine temperature for its first 15 minutes against 80 °C. Ride details show the whole curve. From cold the engine takes about 6 minutes to reach 80 °C, and the four short morning rides of 7–8 December ended before it did. See [JUPITER-IQ-v0.26.0-CHANGELOG.md](JUPITER-IQ-v0.26.0-CHANGELOG.md).
 

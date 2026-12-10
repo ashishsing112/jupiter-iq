@@ -54,7 +54,7 @@ public class NavigateActivity extends Activity {
 
         root.addView(Ui.text(this, "\nDirections open in Google Maps in two-wheeler mode, with traffic and arrival time. "
                 + "Use a specific place or address: a general search such as \"petrol pump\" opens a list in Maps instead of directions.", 13, Ui.SECONDARY));
-        setContentView(Ui.screen(this, root, 2));
+        setContentView(Ui.screen(this, root, 3));
     }
 
     @Override protected void onResume() {

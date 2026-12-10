@@ -19,12 +19,13 @@ final class SpeedDonutView extends View {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), big = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF oval = new RectF();
     private final RidingProfile profile;
+    private final boolean mini;
     private float progress;
 
-    private SpeedDonutView(Context c, RidingProfile profile) {
+    private SpeedDonutView(Context c, RidingProfile profile, boolean mini) {
         super(c);
-        this.profile = profile;
-        ring.setStyle(Paint.Style.STROKE); ring.setStrokeWidth(Ui.dp(c, 16)); ring.setStrokeCap(Paint.Cap.BUTT);
+        this.profile = profile; this.mini = mini;
+        ring.setStyle(Paint.Style.STROKE); ring.setStrokeWidth(Ui.dp(c, mini ? 10 : 16)); ring.setStrokeCap(Paint.Cap.BUTT);
         big.setColor(Ui.INK); big.setTypeface(Ui.NUMBERS); big.setTextSize(Ui.dp(c, 26)); big.setTextAlign(Paint.Align.CENTER);
         small.setColor(Ui.MUTED); small.setTypeface(Ui.LABELS); small.setTextSize(Ui.dp(c, 12)); small.setTextAlign(Paint.Align.CENTER);
         ValueAnimator sweep = ValueAnimator.ofFloat(0f, 1f).setDuration(700);
@@ -33,13 +34,16 @@ final class SpeedDonutView extends View {
         sweep.start();
     }
 
+    /** The ring alone, without the share in the middle, for Stats' headline card. */
+    static SpeedDonutView mini(Context c, RidingProfile p) { return new SpeedDonutView(c, p, true); }
+
     /** A card with the ring and a legend giving each band's time, or null when there are no speedometer readings. */
     static LinearLayout card(Context c, RidingProfile p, String title) {
         if (p.totalMs() < 60_000L) return null;
         LinearLayout card = Ui.box(Ui.column(c), Ui.CARD, 24, 16);
         card.addView(Ui.label(c, title, 13, Ui.MUTED));
         LinearLayout row = Ui.row(c); row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(new SpeedDonutView(c, p), new LinearLayout.LayoutParams(Ui.dp(c, 128), Ui.dp(c, 128)));
+        row.addView(new SpeedDonutView(c, p, false), new LinearLayout.LayoutParams(Ui.dp(c, 128), Ui.dp(c, 128)));
         LinearLayout legend = Ui.column(c); legend.setPadding(Ui.dp(c, 18), 0, 0, 0);
         for (int b = 0; b < RidingProfile.TIME_BANDS.length; b++) {
             LinearLayout line = Ui.row(c); line.setGravity(Gravity.CENTER_VERTICAL);
@@ -68,6 +72,7 @@ final class SpeedDonutView extends View {
             if (visible > gap * 2) { ring.setColor(COLOURS[b]); canvas.drawArc(oval, start + gap / 2, visible - gap, false, ring); }
             start += sweep;
         }
+        if (mini) return;
         canvas.drawText(String.format(Locale.ROOT, "%.0f%%", 100 * profile.share(RidingProfile.STOPPED)), cx, cy + Ui.dp(getContext(), 6), big);
         canvas.drawText("stopped", cx, cy + Ui.dp(getContext(), 24), small);
     }

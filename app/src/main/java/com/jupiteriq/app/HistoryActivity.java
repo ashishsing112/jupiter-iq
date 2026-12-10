@@ -12,13 +12,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Rides grouped by day under totals for today, this week, this month and all time, then where riding time goes, fuel
- * economy by speed and engine warm-up across every ride. Each ride is a card with its route.
+ * The Rides tab: every ride grouped by day, each a card with its route. Totals and charts are on Stats.
  * A ride says how it ended only when something went wrong. Tap a ride to see it on Ride saved.
  */
 public class HistoryActivity extends Activity {
     private RideDatabase db;
-    private LinearLayout totals, profileCards;
+    private TextView empty;
     private final List<Object> rows = new ArrayList<>();
     private final LruCache<Long, RouteGeometry> routes = new LruCache<>(60);
     private final ZoneId zone = ZoneId.systemDefault();
@@ -30,9 +29,9 @@ public class HistoryActivity extends Activity {
         Ui.padForSystemBars(frame, Ui.dp(this, 20));
         ListView list = new ListView(this); list.setDivider(null); list.setVerticalScrollBarEnabled(false); list.setSelector(android.R.color.transparent);
         LinearLayout head = Ui.column(this);
-        head.addView(Ui.title(this, "History"));
-        totals = Ui.column(this); head.addView(totals, Ui.below(this, 12));
-        profileCards = Ui.column(this); head.addView(profileCards);
+        head.addView(Ui.title(this, "Rides"));
+        empty = Ui.label(this, "No rides yet. Switch on the scooter and ride: rides record by themselves.", 14, Ui.MUTED);
+        empty.setPadding(0, Ui.dp(this, 16), 0, 0); head.addView(empty);
         list.addHeaderView(head, null, false);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> {
@@ -51,17 +50,7 @@ public class HistoryActivity extends Activity {
     private void reload() {
         List<RideRecord> rides = db.rideRecords();
         long now = System.currentTimeMillis();
-        totals.removeAllViews();
-        LinearLayout first = Ui.row(this), second = Ui.row(this);
-        first.addView(period("Today", RideHistory.totals(rides, RideHistory.startOfDay(now, zone), Long.MAX_VALUE), Ui.TEAL), Ui.share(this, true));
-        first.addView(period("This week", RideHistory.totals(rides, RideHistory.startOfWeek(now, zone), Long.MAX_VALUE), Ui.INK), Ui.share(this, false));
-        second.addView(period("This month", RideHistory.totals(rides, RideHistory.startOfMonth(now, zone), Long.MAX_VALUE), Ui.INK), Ui.share(this, true));
-        second.addView(period("All time", RideHistory.totals(rides, Long.MIN_VALUE, Long.MAX_VALUE), Ui.INK), Ui.share(this, false));
-        totals.addView(first); totals.addView(second, Ui.below(this, 10));
-        if (rides.isEmpty()) {
-            TextView none = Ui.label(this, "No rides yet. Switch on the scooter and ride: rides record by themselves.", 14, Ui.MUTED);
-            none.setPadding(0, Ui.dp(this, 16), 0, 0); totals.addView(none);
-        }
+        empty.setVisibility(rides.isEmpty() ? View.VISIBLE : View.GONE);
         rows.clear();
         String day = null;
         for (RideRecord r : rides) {
@@ -71,37 +60,6 @@ public class HistoryActivity extends Activity {
         }
         routes.evictAll();
         adapter.notifyDataSetChanged();
-        loadProfile(rides);
-    }
-
-    /** All rides' scooter frames take a moment to read, so the charts fill in once they have been. */
-    private void loadProfile(List<RideRecord> newestFirst) {
-        new Thread(() -> {
-            RideDatabase own = new RideDatabase(this);
-            RidingProfile p;
-            List<WarmUp> warmUps = new ArrayList<>();
-            try {
-                p = own.ridingProfile(Long.MIN_VALUE, Long.MAX_VALUE);
-                for (RideRecord r : newestFirst) { WarmUp w = own.warmUp(r); if (w != null) warmUps.add(w); }
-            } finally { own.close(); }
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                profileCards.removeAllViews();
-                LinearLayout time = SpeedDonutView.card(this, p, "Where your riding time goes");
-                if (time != null) profileCards.addView(time, Ui.below(this, 12));
-                LinearLayout economy = EconomyBarsView.card(this, p, "Fuel economy by speed");
-                if (economy != null) profileCards.addView(economy, Ui.below(this, 12));
-                LinearLayout engine = WarmUpChartView.card(this, warmUps);
-                if (engine != null) profileCards.addView(engine, Ui.below(this, 12));
-            });
-        }, "JupiterProfile").start();
-    }
-
-    private View period(String caption, RideHistory.Totals t, int colour) {
-        LinearLayout tile = Ui.tile(this, caption, RideHistory.distance(t.km), Ui.CARD, colour, Ui.MUTED);
-        String sub = t.rides == 0 ? "no rides" : t.rides + (t.rides == 1 ? " ride" : " rides") + (t.movingMs > 0 ? " · " + RideHistory.duration(t.movingMs) : "");
-        TextView s = Ui.label(this, sub, 12, Ui.MUTED); s.setPadding(0, Ui.dp(this, 2), 0, 0); tile.addView(s);
-        return tile;
     }
 
     private RouteGeometry route(long rideId) {

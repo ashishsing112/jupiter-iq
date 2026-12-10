@@ -12,12 +12,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Rides grouped by day under totals for today, this week, this month and all time, each ride a card with its route.
+ * Rides grouped by day under totals for today, this week, this month and all time, then where riding time goes and
+ * fuel economy by speed across every ride. Each ride is a card with its route.
  * A ride says how it ended only when something went wrong. Tap a ride to see it on Ride saved.
  */
 public class HistoryActivity extends Activity {
     private RideDatabase db;
-    private LinearLayout totals;
+    private LinearLayout totals, profileCards;
     private final List<Object> rows = new ArrayList<>();
     private final LruCache<Long, RouteGeometry> routes = new LruCache<>(60);
     private final ZoneId zone = ZoneId.systemDefault();
@@ -31,6 +32,7 @@ public class HistoryActivity extends Activity {
         LinearLayout head = Ui.column(this);
         head.addView(Ui.title(this, "History"));
         totals = Ui.column(this); head.addView(totals, Ui.below(this, 12));
+        profileCards = Ui.column(this); head.addView(profileCards);
         list.addHeaderView(head, null, false);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> {
@@ -69,6 +71,24 @@ public class HistoryActivity extends Activity {
         }
         routes.evictAll();
         adapter.notifyDataSetChanged();
+        loadProfile();
+    }
+
+    /** All rides' speedometer frames take a moment to read, so the two charts fill in once they have been. */
+    private void loadProfile() {
+        new Thread(() -> {
+            RideDatabase own = new RideDatabase(this);
+            RidingProfile p;
+            try { p = own.ridingProfile(Long.MIN_VALUE, Long.MAX_VALUE); } finally { own.close(); }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                profileCards.removeAllViews();
+                LinearLayout time = SpeedDonutView.card(this, p, "Where your riding time goes");
+                if (time != null) profileCards.addView(time, Ui.below(this, 12));
+                LinearLayout economy = EconomyBarsView.card(this, p, "Fuel economy by speed");
+                if (economy != null) profileCards.addView(economy, Ui.below(this, 12));
+            });
+        }, "JupiterProfile").start();
     }
 
     private View period(String caption, RideHistory.Totals t, int colour) {

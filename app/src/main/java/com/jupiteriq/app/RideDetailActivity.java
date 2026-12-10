@@ -22,6 +22,7 @@ public class RideDetailActivity extends Activity {
         SpeedSeries scooter = db.scooterSpeeds(r.startMs, r.endMs, SPEED_BUCKET_MS);
         SpeedSeries[] engine = db.engineSeries(r.startMs, r.endMs, SPEED_BUCKET_MS);
         int[] economyRange = db.economyAndRange(r.startMs, r.endMs);
+        RidingProfile profile = db.ridingProfile(r.startMs, r.endMs);
         db.close();
 
         ZoneId zone = ZoneId.systemDefault();
@@ -61,6 +62,8 @@ public class RideDetailActivity extends Activity {
         LinearLayout grid = new LinearLayout(this); grid.setOrientation(LinearLayout.VERTICAL); grid.setPadding(0, Ui.dp(this, 12), 0, 0);
         Ui.statGrid(grid, stats.toArray(new android.view.View[0]));
         root.addView(grid);
+        LinearLayout time = SpeedDonutView.card(this, profile, "Where this ride's time went");
+        if (time != null) root.addView(time, Ui.below(this, 14));
 
         TextView speedTitle = Ui.text(this, "SPEED", 11, Ui.SECONDARY); speedTitle.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 6)); root.addView(speedTitle);
         SpeedChartView chart = new SpeedChartView(this);

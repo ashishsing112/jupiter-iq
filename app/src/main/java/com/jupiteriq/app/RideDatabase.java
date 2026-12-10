@@ -401,6 +401,16 @@ public final class RideDatabase extends SQLiteOpenHelper {
         return new SpeedSeries[]{new SpeedSeries(t, rpm), new SpeedSeries(t, throttle)};
     }
 
+    /** Time at each speed and economy at each speed from the scooter's frames recorded during rides in the window. */
+    public synchronized RidingProfile ridingProfile(long fromMs, long toMs) {
+        RidingProfile profile = new RidingProfile();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT timestamp_ms,hex FROM telemetry WHERE frame_type IN ('5A10','5A19') AND ride_id IS NOT NULL AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms",
+                new String[]{Long.toString(fromMs), Long.toString(toMs)})) {
+            while (c.moveToNext()) profile.add(c.getLong(0), HistoricalCaptureImporter.decodeHex(c.getString(1)));
+        }
+        return profile;
+    }
+
     /** Fuel economy (km/l) and range (km) from the last {@code 5A 19} frame in the window, or null. */
     public synchronized int[] economyAndRange(long fromMs, long toMs) {
         try (Cursor c = getReadableDatabase().rawQuery("SELECT hex FROM telemetry WHERE frame_type='5A19' AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms DESC LIMIT 1", new String[]{Long.toString(fromMs), Long.toString(toMs)})) {

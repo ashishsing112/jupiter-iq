@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.24.2-cuts` (installed 10 December 2026)\
-**Version code:** 53 (database schema 8)\
+**Built version:** `0.25.0-riding-charts` (installed 10 December 2026)\
+**Version code:** 54 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — slimmer storage (v0.24.0, 10 December 2026)**
+## **Latest update — riding charts (v0.25.0, 10 December 2026)**
+
+History shows where riding time goes (stopped, under 20, 20–39, 40+ km/h) and fuel economy by speed, both from the scooter's own frames; each ride's details have their own time ring. Across the rides so far, 23% of riding time was stopped, and economy peaks at 57 km/l at 40–49 km/h. See [JUPITER-IQ-v0.25.0-CHANGELOG.md](JUPITER-IQ-v0.25.0-CHANGELOG.md).
+
+## **Slimmer storage (v0.24.0, 10 December 2026)**
 
 About three quarters of the app's 170 MB was the raw Bluetooth research log, which duplicates the decoded frames, plus a 51 MB leftover from a restore; rides themselves were about 2 MB. The raw log is now off by default (switch in Bluetooth intelligence), and More → "Free up space" removes both after confirming. On the phone that took 169 MB down to about 30 MB. v0.24.1 makes monitoring resume reliably afterwards. v0.24.2 makes every screen change a cut, including switching rides from the day bars. See [JUPITER-IQ-v0.24.0-CHANGELOG.md](JUPITER-IQ-v0.24.0-CHANGELOG.md).
 

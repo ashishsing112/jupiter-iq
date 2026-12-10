@@ -32,6 +32,12 @@ public class MainActivity extends Activity {
     private GaugeView gauge;
     private String bleState = "", gpsState = "", warningKey = "";
     private RideRecord latestRide;
+    // Home's trip card and week chart redraw in place when the rider picks a period or a day.
+    private static final String[] PERIODS = {"Today", "Week", "Month"};
+    private int period = 1, selectedDay = 6;
+    private List<RideRecord> homeRides = new ArrayList<>();
+    private Double homePerKm;
+    private LinearLayout tripCard, weekCard;
     private boolean ridingShown, resumed;
 
     private final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
@@ -105,72 +111,92 @@ public class MainActivity extends Activity {
         try { rides = db.rideRecords(); odometer = db.latestOdometer(); economyRange = db.economyAndRange(0, Long.MAX_VALUE); fuel = FuelLog.summarise(db.fuelFills()); }
         finally { db.close(); }
         latestRide = rides.isEmpty() ? null : rides.get(0);
+        homeRides = rides;
+        homePerKm = RidingStats.costPerKm(fuel, economyRange == null ? null : economyRange[0]);
         long now = System.currentTimeMillis();
         home.removeAllViews();
 
-        int streak = RidingStats.streakDays(rides, now, zone);
-        double[] week = RidingStats.lastSevenDaysKm(rides, now, zone);
-        boolean rodeToday = week[6] > 0;
-        TextView hello = Ui.number(this, streak > 0 ? "Nice riding!" : "Ready to ride", 32, Ui.INK);
-        hello.setPadding(0, Ui.dp(this, 18), 0, 0); home.addView(hello);
         TextView sub = Ui.label(this, isMonitoring() ? "Switch on the scooter and go. Rides record by themselves." : "Monitoring is off, so rides aren't recorded.", 14, Ui.MUTED);
-        sub.setPadding(0, Ui.dp(this, 4), 0, 0); home.addView(sub);
+        sub.setPadding(0, Ui.dp(this, 14), 0, 0); home.addView(sub);
 
-        home.addView(streakCard(streak, rodeToday, now), Ui.below(this, 16));
+        // The trips themselves lead: distance, trips, time and what they cost.
+        tripCard = Ui.box(Ui.column(this), Ui.CARD, 28, 18);
+        home.addView(tripCard, Ui.below(this, 12));
+        bindTrips();
 
-        LinearLayout weekCard = Ui.box(Ui.column(this), Ui.CARD, 24, 16);
-        LinearLayout weekHead = Ui.row(this); weekHead.setGravity(Gravity.BOTTOM);
-        weekHead.addView(Ui.label(this, "Last 7 days", 14, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
-        double weekKm = 0; for (double km : week) weekKm += km;
-        weekHead.addView(Ui.number(this, RideHistory.distance(weekKm), 26, Ui.INK));
-        weekCard.addView(weekHead);
-        weekCard.addView(Ui.bars(this, week, RidingStats.lastSevenDayLabels(now, zone), 6, Ui.TEAL, 64), Ui.below(this, 12));
-        home.addView(weekCard, Ui.below(this, 14));
+        int streak = RidingStats.streakDays(rides, now, zone);
+        if (streak > 0) home.addView(streakStrip(streak, RidingStats.lastSevenDaysKm(rides, now, zone)[6] > 0), Ui.below(this, 12));
+
+        weekCard = Ui.box(Ui.column(this), Ui.CARD, 24, 16);
+        home.addView(weekCard, Ui.below(this, 12));
+        selectedDay = 6;
+        bindWeek();
 
         Double odometerKm = odometer == null ? null : odometer[0];
-        Double perKm = RidingStats.costPerKm(fuel, economyRange == null ? null : economyRange[0]);
         LinearLayout pair = Ui.row(this);
         if (odometerKm != null) pair.addView(milestoneCard(odometerKm), Ui.share(this, true));
         LinearLayout money = Ui.box(Ui.column(this), Ui.CARD, 24, 16);
         money.addView(Ui.number(this, economyRange == null ? "Fuel" : economyRange[1] + " km", 26, Ui.INK));
         String moneyLine = (economyRange == null ? "" : "range · " + economyRange[0] + " km/l")
-                + (perKm == null ? "" : (economyRange == null ? "" : " · ") + String.format(Locale.ROOT, "₹%.1f a km", perKm));
+                + (homePerKm == null ? "" : (economyRange == null ? "" : " · ") + String.format(Locale.ROOT, "₹%.1f a km", homePerKm));
         TextView moneyText = Ui.label(this, moneyLine.isEmpty() ? "Log a fill-up to see your running cost" : moneyLine, 14, Ui.MUTED);
         moneyText.setPadding(0, Ui.dp(this, 8), 0, 0); money.addView(moneyText);
         money.setOnClickListener(v -> startActivity(new Intent(this, FuelActivity.class)));
         pair.addView(money, Ui.share(this, odometerKm == null));
-        home.addView(pair, Ui.below(this, 14));
+        home.addView(pair, Ui.below(this, 12));
 
-        if (latestRide != null) home.addView(lastRideCard(latestRide, now), Ui.below(this, 14));
+        if (latestRide != null) home.addView(lastRideCard(latestRide, now), Ui.below(this, 12));
     }
 
-    private View streakCard(int streak, boolean rodeToday, long now) {
-        LinearLayout card = Ui.box(Ui.column(this), Ui.CORAL, 28, 20);
-        if (streak == 0) {
-            card.addView(Ui.number(this, "Start a streak", 30, Ui.ON_CORAL));
-            TextView t = Ui.label(this, "Ride today, and every day after, to build your riding streak.", 16, Ui.ON_CORAL);
-            t.setPadding(0, Ui.dp(this, 8), 0, 0); card.addView(t);
-            return card;
+    /** The trip card for the chosen period: kilometres big, then trips, riding time and fuel cost. */
+    private void bindTrips() {
+        tripCard.removeAllViews();
+        long now = System.currentTimeMillis();
+        LinearLayout tabs = Ui.row(this);
+        for (int i = 0; i < PERIODS.length; i++) {
+            TextView tab = Ui.label(this, PERIODS[i], 14, i == period ? Ui.BG : Ui.MUTED); tab.setGravity(Gravity.CENTER);
+            if (i == period) { tab.setTypeface(Ui.NUMBERS); tab.setBackground(Ui.rounded(this, Ui.INK, 999)); }
+            else tab.setBackground(Ui.rounded(this, Ui.CARD_HI, 999));
+            final int index = i; tab.setOnClickListener(v -> { period = index; bindTrips(); });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1); if (i > 0) p.leftMargin = Ui.dp(this, 6);
+            tabs.addView(tab, p);
         }
-        LinearLayout top = Ui.row(this); top.setGravity(Gravity.BOTTOM);
-        TextView count = Ui.number(this, Integer.toString(streak), 72, Ui.ON_CORAL);
-        count.setIncludeFontPadding(true); // the heavy face's tall figures are clipped without it
-        top.addView(count);
-        TextView unit = Ui.number(this, "day riding\nstreak", 22, Ui.ON_CORAL);
-        unit.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, 6)); top.addView(unit);
-        card.addView(top);
-        LinearLayout dots = Ui.row(this);
-        List<String> labels = RidingStats.streakLabels(streak, now, zone, rodeToday, 8);
-        for (int i = 0; i < labels.size(); i++) {
-            TextView d = Ui.label(this, labels.get(i), 12, Ui.CORAL); d.setGravity(Gravity.CENTER); d.setTypeface(Ui.NUMBERS);
-            d.setBackground(Ui.rounded(this, Ui.ON_CORAL, 16));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)); if (i > 0) p.leftMargin = Ui.dp(this, 6);
-            dots.addView(d, p);
-        }
-        card.addView(dots, Ui.below(this, 14));
-        TextView nudge = Ui.label(this, rodeToday ? "Ride tomorrow to make it " + (streak + 1) + "." : "Ride today to keep it going.", 16, Ui.ON_CORAL);
-        nudge.setPadding(0, Ui.dp(this, 14), 0, 0); card.addView(nudge);
-        return card;
+        tripCard.addView(tabs);
+        long from = period == 0 ? RideHistory.startOfDay(now, zone) : period == 1 ? RideHistory.startOfWeek(now, zone) : RideHistory.startOfMonth(now, zone);
+        RideHistory.Totals t = RideHistory.totals(homeRides, from, Long.MAX_VALUE);
+        TextView km = Ui.number(this, String.format(Locale.ROOT, t.km < 100 ? "%.1f km" : "%.0f km", t.km), 60, Ui.INK);
+        km.setIncludeFontPadding(true); km.setPadding(0, Ui.dp(this, 14), 0, 0); tripCard.addView(km);
+        tripCard.addView(Ui.label(this, period == 0 ? "ridden today" : period == 1 ? "ridden this week" : "ridden this month", 14, Ui.MUTED));
+        LinearLayout tiles = Ui.row(this);
+        tiles.addView(Ui.tile(this, "Trips", Integer.toString(t.rides), Ui.CARD_HI, Ui.INK, Ui.MUTED), Ui.share(this, true));
+        tiles.addView(Ui.tile(this, "Riding", t.movingMs > 0 ? shortDuration(t.movingMs) : "–", Ui.CARD_HI, Ui.INK, Ui.MUTED), Ui.share(this, false));
+        tiles.addView(Ui.tile(this, "Fuel cost", homePerKm == null ? "–" : String.format(Locale.ROOT, "≈ ₹%.0f", t.km * homePerKm), Ui.LIME, Ui.ON_LIME, Ui.ON_LIME), Ui.share(this, false));
+        tripCard.addView(tiles, Ui.below(this, 14));
+    }
+
+    /** The last seven days; tap a day to see its distance and trips. */
+    private void bindWeek() {
+        weekCard.removeAllViews();
+        long now = System.currentTimeMillis();
+        double[] km = RidingStats.lastSevenDaysKm(homeRides, now, zone);
+        int[] trips = RidingStats.lastSevenDaysTrips(homeRides, now, zone);
+        long dayMs = RideHistory.startOfDay(now, zone) - (6 - selectedDay) * 86_400_000L + 43_200_000L;
+        LinearLayout head = Ui.row(this); head.setGravity(Gravity.BOTTOM);
+        String day = selectedDay == 6 ? "Today" : RideHistory.dayLabel(dayMs, now, zone);
+        head.addView(Ui.label(this, day + " · " + trips[selectedDay] + (trips[selectedDay] == 1 ? " trip" : " trips"), 14, Ui.MUTED), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(Ui.number(this, String.format(Locale.ROOT, "%.1f km", km[selectedDay]), 26, Ui.INK));
+        weekCard.addView(head);
+        weekCard.addView(Ui.bars(this, km, RidingStats.lastSevenDayLabels(now, zone), selectedDay, Ui.TEAL, 64, i -> { selectedDay = i; bindWeek(); }), Ui.below(this, 12));
+        TextView hint = Ui.label(this, "Last 7 days · tap a day", 12, Ui.MUTED); hint.setPadding(0, Ui.dp(this, 10), 0, 0); weekCard.addView(hint);
+    }
+
+    private View streakStrip(int streak, boolean rodeToday) {
+        LinearLayout strip = Ui.box(Ui.row(this), Ui.CORAL, 20, 14); strip.setGravity(Gravity.CENTER_VERTICAL);
+        TextView count = Ui.number(this, Integer.toString(streak), 30, Ui.ON_CORAL); count.setIncludeFontPadding(true); strip.addView(count);
+        TextView words = Ui.label(this, "day riding streak · " + (rodeToday ? "ride tomorrow to make it " + (streak + 1) : "ride today to keep it going"), 14, Ui.ON_CORAL);
+        words.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        strip.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        return strip;
     }
 
     private View milestoneCard(double odometerKm) {
@@ -400,6 +426,12 @@ public class MainActivity extends Activity {
 
     private boolean isMonitoring() { return Monitoring.isOn(this); }
     private SharedPreferences prefs() { return getSharedPreferences("jupiter", MODE_PRIVATE); }
+
+    /** "18m", "1h 23m": fits a third-width tile on one line. */
+    static String shortDuration(long ms) {
+        long min = Math.round(ms / 60_000.0);
+        return min < 60 ? min + "m" : (min / 60) + "h " + (min % 60) + "m";
+    }
 
     /** "7:48" under an hour, "1:02:05" above. */
     static String clockDuration(long ms) {

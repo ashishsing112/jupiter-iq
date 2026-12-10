@@ -118,7 +118,13 @@ public class RideSummaryActivity extends Activity {
             values[i] = shown.get(i).distanceKm(); labels[i] = RideHistory.clock(shown.get(i).startMs, zone);
             if (shown.get(i).id == r.id) highlight = i;
         }
-        card.addView(Ui.bars(this, values, labels, highlight, Ui.TEAL, 38), Ui.below(this, 10));
+        // Tap another ride of the day to see it here instead.
+        card.addView(Ui.bars(this, values, labels, highlight, Ui.TEAL, 38, i -> {
+            if (shown.get(i).id == r.id) return;
+            startActivity(new Intent(this, RideSummaryActivity.class).putExtra(EXTRA_RIDE_ID, shown.get(i).id));
+            finish();
+        }), Ui.below(this, 10));
+        TextView hint = Ui.label(this, "Tap a ride to open it", 12, Ui.MUTED); hint.setPadding(0, Ui.dp(this, 8), 0, 0); card.addView(hint);
         return card;
     }
 

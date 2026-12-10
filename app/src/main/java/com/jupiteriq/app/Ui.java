@@ -116,6 +116,12 @@ final class Ui {
      * flatten the rest.
      */
     static LinearLayout bars(Context c, double[] values, String[] labels, int highlight, int highlightColour, float heightDp) {
+        return bars(c, values, labels, highlight, highlightColour, heightDp, null);
+    }
+
+    /** {@link #bars} where tapping a bar reports its index, for charts the rider can explore. */
+    static LinearLayout bars(Context c, double[] values, String[] labels, int highlight, int highlightColour, float heightDp,
+                             java.util.function.IntConsumer onTap) {
         LinearLayout row = row(c); row.setGravity(Gravity.BOTTOM);
         double max = 0; for (double v : values) max = Math.max(max, v);
         for (int i = 0; i < values.length; i++) {
@@ -127,6 +133,7 @@ final class Ui {
             TextView l = label(c, labels[i], 12, i == highlight ? INK : MUTED); l.setGravity(Gravity.CENTER); l.setPadding(0, dp(c, 6), 0, 0);
             col.addView(l, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); if (i > 0) p.leftMargin = dp(c, 8);
+            if (onTap != null) { final int index = i; col.setOnClickListener(v -> onTap.accept(index)); }
             row.addView(col, p);
         }
         return row;

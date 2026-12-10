@@ -51,6 +51,17 @@ final class RidingStats {
         return km;
     }
 
+    /** Rides started on each of the last seven days, today last. */
+    static int[] lastSevenDaysTrips(List<RideRecord> rides, long nowMs, ZoneId zone) {
+        int[] trips = new int[7];
+        LocalDate today = day(nowMs, zone);
+        for (RideRecord r : rides) {
+            long ago = Duration.between(day(r.startMs, zone).atStartOfDay(), today.atStartOfDay()).toDays();
+            if (ago >= 0 && ago < 7) trips[6 - (int) ago]++;
+        }
+        return trips;
+    }
+
     /** One-letter weekday labels matching {@link #lastSevenDaysKm}. */
     static String[] lastSevenDayLabels(long nowMs, ZoneId zone) {
         String[] out = new String[7];

@@ -36,6 +36,7 @@ public class RidingStatsTest {
         double[] km = RidingStats.lastSevenDaysKm(lateNovemberToDecember7(), at(12, 7, 20), IST);
         assertArrayEquals(new double[]{56.0, 3.7, 6.9, 3.2, 4.3, 7.7, 4.1}, km, 1e-9);
         assertArrayEquals(new String[]{"T", "W", "T", "F", "S", "S", "M"}, RidingStats.lastSevenDayLabels(at(12, 7, 20), IST));
+        assertArrayEquals(new int[]{1, 1, 1, 1, 1, 1, 1}, RidingStats.lastSevenDaysTrips(lateNovemberToDecember7(), at(12, 7, 20), IST));
     }
 
     @Test public void nextOdometerMilestone() {

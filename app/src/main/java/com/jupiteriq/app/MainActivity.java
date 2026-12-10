@@ -230,10 +230,14 @@ public class MainActivity extends Activity {
 
         FrameLayout dial = new FrameLayout(this);
         gauge = new GaugeView(this); dial.addView(gauge, new FrameLayout.LayoutParams(-1, -1));
+        // Full width with the text centred inside, so the speed stays centred when it drops from two digits to one
+        // (on 7 Dec a wrap-content block kept its old left edge and "1" sat left of the arc's centre).
         LinearLayout middle = Ui.column(this); middle.setGravity(Gravity.CENTER_HORIZONTAL);
-        speed = Ui.number(this, "0", 104, Ui.INK); speed.setLetterSpacing(-0.03f); middle.addView(speed);
-        speedSource = Ui.label(this, "km/h", 14, Ui.MUTED); middle.addView(speedSource);
-        dial.addView(middle, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        speed = Ui.number(this, "0", 104, Ui.INK); speed.setGravity(Gravity.CENTER); speed.setFontFeatureSettings("tnum");
+        middle.addView(speed, new LinearLayout.LayoutParams(-1, -2));
+        speedSource = Ui.label(this, "km/h", 14, Ui.MUTED); speedSource.setGravity(Gravity.CENTER);
+        middle.addView(speedSource, new LinearLayout.LayoutParams(-1, -2));
+        dial.addView(middle, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         r.addView(dial, new LinearLayout.LayoutParams(-1, Ui.dp(this, 296)));
 
         LinearLayout first = Ui.row(this), second = Ui.row(this);
@@ -296,7 +300,10 @@ public class MainActivity extends Activity {
     }
 
     private static String arrow(int pictogram) {
-        if (pictogram == ClusterNavigator.LEFT) return "←";
+        if (pictogram == ClusterNavigator.LEFT || pictogram == ClusterNavigator.SHARP_LEFT) return "←";
+        if (pictogram == ClusterNavigator.SLIGHT_LEFT) return "↖";
+        if (pictogram == ClusterNavigator.SLIGHT_RIGHT) return "↗";
+        if (pictogram == ClusterNavigator.ROUNDABOUT) return "↻";
         if (pictogram == ClusterNavigator.RIGHT) return "→";
         if (pictogram == ClusterNavigator.U_TURN) return "↶";
         if (pictogram == ClusterNavigator.ARRIVE) return "●";

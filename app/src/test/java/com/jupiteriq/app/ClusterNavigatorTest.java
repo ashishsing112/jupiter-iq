@@ -47,7 +47,14 @@ public class ClusterNavigatorTest {
     }
 
     @Test public void arrowsComeFromTheInstruction() {
-        assertEquals(ClusterNavigator.LEFT, ClusterNavigator.pictogram("Slight left onto Ring Road"));
+        assertEquals(ClusterNavigator.LEFT, ClusterNavigator.pictogram("Turn left onto Ring Road"));
+        assertEquals(ClusterNavigator.LEFT, ClusterNavigator.pictogram("Keep left"));
+        // TVS Connect's arrows on the 10 Dec 2026 ride.
+        assertEquals(1, ClusterNavigator.pictogram("Sharp left onto MG Road"));
+        assertEquals(2, ClusterNavigator.pictogram("Slight left onto Ring Road"));
+        assertEquals(67, ClusterNavigator.pictogram("At the roundabout, take the 2nd exit onto MG Road"));
+        assertEquals(5, ClusterNavigator.pictogram("Slight right"));
+        assertEquals("sharp right has no number seen yet", ClusterNavigator.RIGHT, ClusterNavigator.pictogram("Sharp right"));
         assertEquals(ClusterNavigator.RIGHT, ClusterNavigator.pictogram("Turn right"));
         assertEquals(ClusterNavigator.ARRIVE, ClusterNavigator.pictogram("Destination will be on the right"));
         assertEquals(ClusterNavigator.ARRIVE, ClusterNavigator.pictogram("Arrive at IndianOil"));

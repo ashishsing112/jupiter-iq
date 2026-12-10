@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.19.4-clear-labels` (installed 7 December 2026)\
-**Version code:** 42 (database schema 8)\
+**Built version:** `0.19.5-tvs-arrows` (installed 10 December 2026)\
+**Version code:** 43 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — the Mix redesign (v0.19.0, 7 December 2026)**
+## **Latest update — TVS arrows, a centred speed, and why rides went missing (v0.19.5, 10 December 2026)**
+
+A TVS Connect ride on 10 Dec (snoop log) used more arrows than Jupiter IQ: sharp left 1, slight left 2, roundabout 67. Jupiter IQ now sends those, plus slight right 5 from TVS Connect's table. The scooter sends both apps the same frames, and the heartbeats match. TVS Connect also sends social counts (`5B 9C`), the rider's name and a date sync, which are not built. Missing rides on 7–8 Dec came from monitoring being off and from Force stops in Settings, not crashes. The riding speed stays centred when it drops to one digit. See [JUPITER-IQ-v0.19.5-CHANGELOG.md](JUPITER-IQ-v0.19.5-CHANGELOG.md).
+
+## **The Mix redesign (v0.19.0, 7 December 2026)**
 
 The dashboard is redesigned in the "Mix" look chosen on the design canvas: dark ground, rounded cards, heavy figures, and one job per accent (teal live, coral streaks, lime milestones and money, amber problems). Home celebrates the rider's own riding: streak, last 7 days, next odometer milestone, cost per km, last ride. Riding shows the next turn, a speed arc and six tiles. A new Ride saved screen opens when a ride ends. See [JUPITER-IQ-v0.19.0-CHANGELOG.md](JUPITER-IQ-v0.19.0-CHANGELOG.md). v0.19.1 carries the look to every screen: an app-wide theme, one tab bar on Home, History, Navigate and More, and History as day-grouped ride cards ([JUPITER-IQ-v0.19.1-CHANGELOG.md](JUPITER-IQ-v0.19.1-CHANGELOG.md)).
 

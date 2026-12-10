@@ -17,6 +17,9 @@ final class ClusterNavigator {
     static final int LEFT = 0, RIGHT = 3, ARRIVE = 8;
     // In the same table but not yet seen on the cluster: 7 is most likely straight on, 73 a U-turn.
     static final int STRAIGHT = 7, U_TURN = 73;
+    // From TVS Connect's 10 Dec 2026 ride: sharp left 1, slight left 2, roundabout 67 (its map ids, passed to the
+    // cluster unchanged). Slight right 5 is the table's mirror of slight left; sharp right has no number seen yet.
+    static final int SHARP_LEFT = 1, SLIGHT_LEFT = 2, SLIGHT_RIGHT = 5, ROUNDABOUT = 67;
     static final int TEXT_BYTES = 17;
     static final long PAIR_INTERVAL_MS = 1_000L, CLEAR_AFTER_ARRIVAL_MS = 8_000L;
     /** Maps updates its notification as the distance changes; this long without one means navigation is gone. */
@@ -85,6 +88,10 @@ final class ClusterNavigator {
         String s = instruction.toLowerCase(Locale.ROOT);
         if (s.contains("arriv") || s.contains("destination") || s.contains("will be on the")) return ARRIVE;
         if (s.contains("u-turn") || s.contains("u turn")) return U_TURN;
+        if (s.contains("roundabout")) return ROUNDABOUT;
+        if (s.contains("sharp left")) return SHARP_LEFT;
+        if (s.contains("slight left")) return SLIGHT_LEFT;
+        if (s.contains("slight right")) return SLIGHT_RIGHT;
         if (s.contains("left")) return LEFT;
         if (s.contains("right")) return RIGHT;
         return STRAIGHT;

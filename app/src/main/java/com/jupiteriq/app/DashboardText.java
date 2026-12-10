@@ -17,6 +17,7 @@ final class DashboardText {
         if (s.startsWith("observing") || s.startsWith("status heartbeat active") || s.equals("connected") || s.startsWith("listening")
                 || s.startsWith("local listener") || s.startsWith("subscribing") || s.startsWith("discovering")) return "Scooter connected";
         if (s.startsWith("Bluetooth is off")) return "Bluetooth is off";
+        if (s.startsWith("paused")) return "Free for TVS Connect";
         if (s.startsWith("scanning") || s.startsWith("waiting") || s.startsWith("reconnecting") || s.startsWith("connecting")
                 || s.startsWith("connection timeout") || s.startsWith("starting")) return "Looking for the scooter";
         if (s.startsWith("permission")) return "Bluetooth permission needed";

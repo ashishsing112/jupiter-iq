@@ -15,7 +15,7 @@ public class MoreActivity extends Activity {
     private static final int EXPORT_REQUEST = 11, BACKUP_REQUEST = 13, RESTORE_REQUEST = 14;
     private final ZoneId zone = ZoneId.systemDefault();
     private TextView lastBackup;
-    private Button monitoring, gpsMode, speedSource;
+    private Button monitoring, pause, gpsMode, speedSource;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -31,6 +31,7 @@ public class MoreActivity extends Activity {
         root.addView(caption("RIDING"));
         root.addView(button("Fuel log and running cost", () -> startActivity(new Intent(this, FuelActivity.class))));
         monitoring = button("", this::toggleMonitoring); root.addView(monitoring);
+        pause = button("", this::editPause); root.addView(pause);
         gpsMode = button("", this::toggleGpsMode); root.addView(gpsMode);
         speedSource = button("", this::toggleSpeedSource); root.addView(speedSource);
         root.addView(button("Battery and background settings", this::openBatterySettings));
@@ -55,6 +56,8 @@ public class MoreActivity extends Activity {
         lastBackup.setText(last <= 0 ? "No backup made on this phone yet." : "Last backup: " + RideHistory.dayInSentence(last, System.currentTimeMillis(), zone) + " at " + RideHistory.clock(last, zone)
                 + ". Keep a copy off the phone too.");
         monitoring.setText(Monitoring.isOn(this) ? "Monitoring: on (rides record by themselves)" : "Monitoring: off until Jupiter IQ is next opened");
+        long until = Monitoring.pausedUntil(this);
+        pause.setText(until > 0 ? "TVS Connect has the scooter until " + RideHistory.clock(until, zone) + " · Resume" : "Let TVS Connect use the scooter");
         gpsMode.setText(prefs().getBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER, true) ? "GPS: only while scooter is on" : "GPS: always on while monitoring");
         speedSource.setText(prefs().getBoolean(RideMonitoringService.PREF_SCOOTER_SPEED, true) ? "Speed: scooter speedometer (GPS if not connected)" : "Speed: GPS");
     }
@@ -64,6 +67,31 @@ public class MoreActivity extends Activity {
         else if (Monitoring.hasPermissions(this)) Monitoring.start(this);
         else message("Permissions needed", "Monitoring needs Bluetooth, precise location and notifications. Open Jupiter IQ from its icon to grant them.");
         updateLabels();
+    }
+
+    /**
+     * The scooter talks to one app at a time. Rather than force-stopping Jupiter IQ, the rider lends the scooter to
+     * TVS Connect for a while: rides keep recording on GPS, and the scooter is taken back when the time is up.
+     */
+    private void editPause() {
+        long until = Monitoring.pausedUntil(this);
+        if (until > 0) {
+            new AlertDialog.Builder(this).setTitle("TVS Connect has the scooter")
+                    .setMessage("Until " + RideHistory.clock(until, zone) + ". Rides are still recorded, by GPS. Take the scooter back now?")
+                    .setPositiveButton("Take it back", (d, w) -> { Monitoring.resume(this); updateLabels(); })
+                    .setNegativeButton("Keep it free", null).show();
+            return;
+        }
+        String[] choices = {"For 30 minutes", "For 1 hour", "For 2 hours"};
+        long[] minutes = {30, 60, 120};
+        new AlertDialog.Builder(this).setTitle("Let TVS Connect use the scooter")
+                .setItems(choices, (d, which) -> {
+                    Monitoring.pause(this, minutes[which]);
+                    updateLabels();
+                    message("Scooter is free for TVS Connect", "Open TVS Connect now; it can connect within a few seconds. Jupiter IQ keeps recording rides by GPS "
+                            + "and takes the scooter back at " + RideHistory.clock(Monitoring.pausedUntil(this), zone) + ". No need to force-stop Jupiter IQ.");
+                })
+                .setNegativeButton("Cancel", null).show();
     }
 
     private void toggleGpsMode() { flip(RideMonitoringService.PREF_GPS_WITH_SCOOTER); }

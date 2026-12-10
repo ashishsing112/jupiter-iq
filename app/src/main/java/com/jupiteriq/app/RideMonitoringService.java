@@ -10,7 +10,8 @@ import android.os.*;
 import java.util.Locale;
 
 public final class RideMonitoringService extends Service implements LocationListener, RideDetector.Listener, BleManager.Listener {
-    public static final String ACTION_START = "com.jupiteriq.app.START", ACTION_STOP = "com.jupiteriq.app.STOP", ACTION_STATE = "com.jupiteriq.app.STATE";
+    public static final String ACTION_START = "com.jupiteriq.app.START", ACTION_STOP = "com.jupiteriq.app.STOP", ACTION_STATE = "com.jupiteriq.app.STATE",
+            ACTION_PAUSE_CHANGED = "com.jupiteriq.app.PAUSE_CHANGED";
     /** When true (default), GPS and the wake lock run only while the scooter is connected or a ride is active. */
     public static final String PREF_GPS_WITH_SCOOTER = "gps_only_with_scooter";
     /** When true (default), rides are detected and measured with the scooter's speedometer while it is connected. */
@@ -54,6 +55,9 @@ public final class RideMonitoringService extends Service implements LocationList
     // Standby: GPS off until the scooter's Bluetooth link appears.
     private boolean gpsActive;
     private long gpsOnElapsed, lastScooterElapsed;
+    /** The scooter is left to TVS Connect: Bluetooth stays off and GPS records any ride. */
+    private boolean scooterPaused;
+    private final Runnable pauseEnds = () -> applyPause("pause_ended");
     // Walking after the scooter is switched off reads as standstill; its distance is held in heldWalkM.
     private final ScooterOffGuard scooterOff = new ScooterOffGuard();
     private final BroadcastReceiver bluetoothReceiver = new BroadcastReceiver() {
@@ -125,6 +129,7 @@ public final class RideMonitoringService extends Service implements LocationList
         String action = intent == null ? "restart-null" : String.valueOf(intent.getAction());
         db.addDiagnostic(rideId, "SERVICE_COMMAND", "action=" + action + " flags=" + flags + " start_id=" + startId);
         if (intent != null && ACTION_STOP.equals(intent.getAction())) { shutdown(); return START_NOT_STICKY; }
+        if (intent != null && ACTION_PAUSE_CHANGED.equals(intent.getAction())) applyPause("requested");
         return START_STICKY;
     }
 
@@ -133,7 +138,7 @@ public final class RideMonitoringService extends Service implements LocationList
         // GPS runs for a grace period at start, then standby turns it off until the scooter connects.
         lastScooterElapsed = SystemClock.elapsedRealtime();
         setGpsActive(true, "monitoring_start");
-        ble.start();
+        if (Monitoring.pausedUntil(this) > 0) applyPause("monitoring_start"); else ble.start();
         handler.post(watchdog);
         handler.postDelayed(heartbeat, 60_000L);
         db.addDiagnostic(null, "MONITORING_START", "fine_location=" + hasLocationPermission() + " gps_enabled=" + isGpsEnabled() + " battery=" + batteryPercent());
@@ -148,7 +153,32 @@ public final class RideMonitoringService extends Service implements LocationList
     private void updateGpsMode(String reason) {
         if (shuttingDown) return;
         long sinceScooter = SystemClock.elapsedRealtime() - lastScooterElapsed;
-        setGpsActive(ScooterPresencePolicy.gpsNeeded(standbyEnabled(), !bluetoothOff(), bleConnected, rideId != null, sinceScooter), reason);
+        // While the scooter is left to TVS Connect, GPS is the only way to see a ride, so it never sleeps.
+        setGpsActive(ScooterPresencePolicy.gpsNeeded(standbyEnabled() && !scooterPaused, !bluetoothOff(), bleConnected, rideId != null, sinceScooter), reason);
+    }
+
+    /** Lets go of the scooter, or takes it back, to match the pause the rider set. */
+    private void applyPause(String reason) {
+        if (shuttingDown) return;
+        long until = Monitoring.pausedUntil(this);
+        handler.removeCallbacks(pauseEnds);
+        if (until > 0 && !scooterPaused) {
+            scooterPaused = true;
+            ble.stop(); bleConnected = false;
+            // A link given up on purpose is not the scooter switching off.
+            clearScooterOff("paused"); cancelBleStop();
+            bleState = "BLE: paused for TVS Connect";
+            db.addDiagnostic(rideId, "SCOOTER_PAUSED", "reason=" + reason + " until_ms=" + until);
+        } else if (until == 0 && scooterPaused) {
+            scooterPaused = false;
+            getSharedPreferences("jupiter", MODE_PRIVATE).edit().remove(Monitoring.PREF_PAUSE_UNTIL).apply();
+            db.addDiagnostic(rideId, "SCOOTER_RESUMED", "reason=" + reason);
+            lastScooterElapsed = SystemClock.elapsedRealtime();
+            ble.start();
+        }
+        if (until > 0) handler.postDelayed(pauseEnds, Math.max(1_000L, until - System.currentTimeMillis()));
+        updateGpsMode(scooterPaused ? "scooter_paused" : "scooter_resumed");
+        publish(stateLabel());
     }
 
     private void setGpsActive(boolean active, String reason) {

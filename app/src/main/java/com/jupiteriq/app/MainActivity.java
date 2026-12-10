@@ -327,11 +327,21 @@ public class MainActivity extends Activity {
         boolean noHeartbeat = !prefs().getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false);
         boolean backupDue = DashboardText.backupDue(prefs().getLong(MoreActivity.PREF_LAST_BACKUP_MS, 0), System.currentTimeMillis()) && latestRide != null;
         boolean monitoringOff = !Monitoring.isOn(this);
-        String key = monitoringOff + "" + btOff + saver + optimised + noHeartbeat + backupDue;
+        long pausedUntil = Monitoring.pausedUntil(this);
+        String key = monitoringOff + "" + btOff + saver + optimised + noHeartbeat + backupDue + pausedUntil;
         if (key.equals(warningKey)) return;
         warningKey = key;
         warnings.removeAllViews();
         if (monitoringOff) warning("Monitoring is off", "Rides are not recorded. Tap to turn it on.", this::turnOnMonitoring);
+        if (pausedUntil > 0 && !monitoringOff) {
+            // Not a problem, so teal rather than amber.
+            LinearLayout w = Ui.box(Ui.column(this), Ui.CARD, 18, 14);
+            w.addView(Ui.label(this, "Scooter free for TVS Connect", 15, Ui.TEAL));
+            TextView t = Ui.label(this, "Until " + RideHistory.clock(pausedUntil, zone) + ". Rides still record by GPS. Tap to take the scooter back.", 13, Ui.MUTED);
+            t.setPadding(0, Ui.dp(this, 2), 0, 0); w.addView(t);
+            w.setOnClickListener(v -> { Monitoring.resume(this); warningKey = ""; updateWarnings(); });
+            warnings.addView(w, Ui.below(this, 12));
+        }
         if (btOff) warning("Bluetooth is off", "No scooter connection, data or turn arrows. Tap to turn it on.", this::requestBluetooth);
         if (saver) warning("Battery saver is on", "It may stop ride recording in the background. Tap to open battery settings.", this::openBatterySettings);
         else if (optimised) warning("Battery optimisation is on", "Android may pause recording in the background. Tap and set Jupiter IQ to Unrestricted.", this::openBatterySettings);

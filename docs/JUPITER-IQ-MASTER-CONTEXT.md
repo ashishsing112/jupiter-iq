@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.19.5-tvs-arrows` (installed 10 December 2026)\
-**Version code:** 43 (database schema 8)\
+**Built version:** `0.20.0-share-with-tvs` (installed 10 December 2026)\
+**Version code:** 44 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — TVS arrows, a centred speed, and why rides went missing (v0.19.5, 10 December 2026)**
+## **Latest update — share the scooter with TVS Connect (v0.20.0, 10 December 2026)**
+
+More → Riding → "Let TVS Connect use the scooter" (30 min, 1 h or 2 h) releases the scooter's Bluetooth link so TVS Connect can connect, keeps GPS on so rides still record, and takes the scooter back when the time is up or on request. It replaces force-stopping the app, which lost rides. See [JUPITER-IQ-v0.20.0-CHANGELOG.md](JUPITER-IQ-v0.20.0-CHANGELOG.md).
+
+## **TVS arrows, a centred speed, and why rides went missing (v0.19.5, 10 December 2026)**
 
 A TVS Connect ride on 10 Dec (snoop log) used more arrows than Jupiter IQ: sharp left 1, slight left 2, roundabout 67. Jupiter IQ now sends those, plus slight right 5 from TVS Connect's table. The scooter sends both apps the same frames, and the heartbeats match. TVS Connect also sends social counts (`5B 9C`), the rider's name and a date sync, which are not built. Missing rides on 7–8 Dec came from monitoring being off and from Force stops in Settings, not crashes. The riding speed stays centred when it drops to one digit. See [JUPITER-IQ-v0.19.5-CHANGELOG.md](JUPITER-IQ-v0.19.5-CHANGELOG.md).
 

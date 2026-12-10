@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.22.0-osm-maps` (installed 10 December 2026)\
-**Version code:** 46 (database schema 8)\
+**Built version:** `0.22.1-sliding-tabs` (built 10 December 2026)\
+**Version code:** 47 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — OpenStreetMap under the routes (v0.22.0, 10 December 2026)**
+## **Latest update — sliding tabs, cuts between screens (v0.22.1, 10 December 2026)**
+
+Screens change with a cut, and the tab bar's highlight slides from the tab left to the tab picked, in that direction, on the main tabs and on Home's Today / Week / Month. See [JUPITER-IQ-v0.22.1-CHANGELOG.md](JUPITER-IQ-v0.22.1-CHANGELOG.md).
+
+## **OpenStreetMap under the routes (v0.22.0, 10 December 2026)**
 
 Ride saved and ride details draw routes over darkened OpenStreetMap tiles, fetched by the app's own small tile loader (no library), cached 30 days, credited, and only for the area in view. This is the app's first internet use; More → "Maps under routes" turns it off. See [JUPITER-IQ-v0.22.0-CHANGELOG.md](JUPITER-IQ-v0.22.0-CHANGELOG.md).
 

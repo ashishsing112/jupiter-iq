@@ -13,6 +13,8 @@
         <item name="android:textColorHint">@color/muted</item>
         <item name="android:buttonStyle">@style/JupiterIQ.Button</item>
         <item name="android:alertDialogTheme">@style/JupiterIQ.Dialog</item>
+        <!-- Screens change with a cut; the tab bar's sliding highlight carries the motion instead. -->
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
 
     <style name="JupiterIQ.Button" parent="@android:style/Widget.Material.Button">

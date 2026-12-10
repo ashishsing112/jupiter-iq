@@ -48,27 +48,25 @@ final class Ui {
         return frame;
     }
 
+    /** The extra a tab screen is opened with: which tab the rider came from, so the highlight can slide from there. */
+    static final String EXTRA_FROM_TAB = "from_tab";
+
     /**
-     * Home, History, Navigate, More. Home is the bottom of the back stack, so moving between the other three replaces
-     * the screen instead of piling them up.
+     * Home, History, Navigate, More. Screens change with a cut, and the highlight slides along the bar from the tab the
+     * rider left to the one they picked, in that direction. Home is the bottom of the back stack, so moving between the
+     * other three replaces the screen instead of piling them up.
      */
-    static View navBar(android.app.Activity a, int active) {
-        LinearLayout bar = box(row(a), CARD, 999, 6);
-        String[] names = {"Home", "History", "Navigate", "More"};
+    @SuppressWarnings("deprecation")
+    static Segmented navBar(android.app.Activity a, int active) {
         Class<?>[] targets = {MainActivity.class, HistoryActivity.class, NavigateActivity.class, MoreActivity.class};
-        for (int i = 0; i < names.length; i++) {
-            TextView tab = label(a, names[i], 14, i == active ? BG : MUTED); tab.setGravity(Gravity.CENTER);
-            if (i == active) { tab.setTypeface(NUMBERS); tab.setBackground(rounded(a, INK, 999)); }
-            final int index = i; final Class<?> target = targets[i];
-            if (i != active) tab.setOnClickListener(v -> {
-                if (index == 0) a.startActivity(new android.content.Intent(a, target).addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
-                else a.startActivity(new android.content.Intent(a, target));
-                if (!(a instanceof MainActivity)) a.finish();
-            });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(a, 48), 1); if (i > 0) p.leftMargin = dp(a, 4);
-            bar.addView(tab, p);
-        }
-        return bar;
+        Segmented bar = new Segmented(a, new String[]{"Home", "History", "Navigate", "More"}, active, CARD, 48, index -> {
+            android.content.Intent go = new android.content.Intent(a, targets[index]).putExtra(EXTRA_FROM_TAB, active);
+            if (index == 0) go.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            a.startActivity(go);
+            if (!(a instanceof MainActivity)) a.finish();
+            a.overridePendingTransition(0, 0);
+        });
+        return bar.slideFrom(a.getIntent().getIntExtra(EXTRA_FROM_TAB, -1));
     }
 
     static android.graphics.drawable.GradientDrawable rounded(Context c, int colour, float radiusDp) {

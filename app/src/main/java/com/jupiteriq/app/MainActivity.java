@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
     private View chipDot, turnCard;
     private LinearLayout warnings, home, riding;
     private GaugeView gauge;
+    private LinearLayout screenFrame;
+    private Segmented nav;
     private String bleState = "", gpsState = "", warningKey = "";
     private RideRecord latestRide;
     // Home's trip card and week chart redraw in place when the rider picks a period or a day.
@@ -83,7 +85,8 @@ public class MainActivity extends Activity {
         riding = buildRiding(); riding.setVisibility(View.GONE); content.addView(riding);
         ScrollView scroll = new ScrollView(this); scroll.setVerticalScrollBarEnabled(false); scroll.addView(content);
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        screen.addView(Ui.navBar(this, 0), Ui.below(this, 12));
+        nav = Ui.navBar(this, 0); screenFrame = screen;
+        screen.addView(nav, Ui.below(this, 12));
         setContentView(screen);
         // Only on a fresh launch: coming back from More must not undo the switch turned off there.
         if (state == null) turnOnMonitoring();
@@ -100,6 +103,18 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() { super.onResume(); resumed = true; }
+
+    /** Coming back to Home from another tab: a fresh bar whose highlight slides home from that tab. */
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        int from = intent.getIntExtra(Ui.EXTRA_FROM_TAB, -1);
+        if (from < 0) return;
+        int at = screenFrame.indexOfChild(nav);
+        screenFrame.removeView(nav);
+        nav = Ui.navBar(this, 0);
+        screenFrame.addView(nav, at, Ui.below(this, 12));
+    }
     @Override protected void onPause() { resumed = false; super.onPause(); }
     @Override protected void onStop() { unregisterReceiver(stateReceiver); super.onStop(); }
 
@@ -149,19 +164,13 @@ public class MainActivity extends Activity {
     }
 
     /** The trip card for the chosen period: kilometres big, then trips, riding time and fuel cost. */
-    private void bindTrips() {
+    private void bindTrips() { bindTrips(-1); }
+
+    /** {@code previous}: the period the rider just left, for the highlight to slide from. */
+    private void bindTrips(int previous) {
         tripCard.removeAllViews();
         long now = System.currentTimeMillis();
-        LinearLayout tabs = Ui.row(this);
-        for (int i = 0; i < PERIODS.length; i++) {
-            TextView tab = Ui.label(this, PERIODS[i], 14, i == period ? Ui.BG : Ui.MUTED); tab.setGravity(Gravity.CENTER);
-            if (i == period) { tab.setTypeface(Ui.NUMBERS); tab.setBackground(Ui.rounded(this, Ui.INK, 999)); }
-            else tab.setBackground(Ui.rounded(this, Ui.CARD_HI, 999));
-            final int index = i; tab.setOnClickListener(v -> { period = index; bindTrips(); });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1); if (i > 0) p.leftMargin = Ui.dp(this, 6);
-            tabs.addView(tab, p);
-        }
-        tripCard.addView(tabs);
+        tripCard.addView(new Segmented(this, PERIODS, period, Ui.CARD_HI, 36, index -> { int was = period; period = index; bindTrips(was); }).slideFrom(previous));
         long from = period == 0 ? RideHistory.startOfDay(now, zone) : period == 1 ? RideHistory.startOfWeek(now, zone) : RideHistory.startOfMonth(now, zone);
         RideHistory.Totals t = RideHistory.totals(homeRides, from, Long.MAX_VALUE);
         TextView km = Ui.number(this, String.format(Locale.ROOT, t.km < 100 ? "%.1f km" : "%.0f km", t.km), 60, Ui.INK);

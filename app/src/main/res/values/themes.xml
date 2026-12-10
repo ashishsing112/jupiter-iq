@@ -14,7 +14,15 @@
         <item name="android:buttonStyle">@style/JupiterIQ.Button</item>
         <item name="android:alertDialogTheme">@style/JupiterIQ.Dialog</item>
         <!-- Screens change with a cut; the tab bar's sliding highlight carries the motion instead. -->
-        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowAnimationStyle">@style/JupiterIQ.Cut</item>
+    </style>
+
+    <!-- @null alone left Android's default slide on screens opened without the tab bar, such as another ride of the day. -->
+    <style name="JupiterIQ.Cut" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/cut</item>
+        <item name="android:activityOpenExitAnimation">@anim/cut</item>
+        <item name="android:activityCloseEnterAnimation">@anim/cut</item>
+        <item name="android:activityCloseExitAnimation">@anim/cut</item>
     </style>
 
     <style name="JupiterIQ.Button" parent="@android:style/Widget.Material.Button">

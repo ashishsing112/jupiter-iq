@@ -1,4 +1,4 @@
-# Jupiter IQ v0.24.0 Slim (and v0.24.1)
+# Jupiter IQ v0.24.0 Slim (and v0.24.1, v0.24.2)
 
 Build date: 10 December 2026  
 Package: `com.jupiteriq.app`  
@@ -47,3 +47,12 @@ Version code 52. Monitoring stopped at 13:35 for the cleanup and was still off 9
 - If Android refuses the start because the rider has left the app, Home restarts monitoring the next time it is shown.
 
 Verified: 105/105 tests, lint 0 errors (38 warnings), installed by USB, monitoring running in the foreground afterwards.
+
+## v0.24.2: every screen change is a cut
+
+Version code 53. Tapping another ride in the ride screen's "Today so far" bars still slid in with Android's default animation, as did opening a ride from History, "Ride details ›", Done and Back. The theme's `windowAnimationStyle` of `@null` did not remove it; only the tab bar, which asks for no animation itself, cut.
+
+- The theme now names its own activity animations (`JupiterIQ.Cut`), each a zero-length `@anim/cut`, so every screen opens and closes without motion.
+- Switching rides from the day bars also asks for no animation directly, as the tab bar does.
+
+Verified on the phone by screen recording: the switch from the 19:10 ride to the 18:11 ride, and Done back to History, each change in a single frame. 105/105 tests, lint 0 errors (38 warnings).

@@ -123,6 +123,7 @@ public class RideSummaryActivity extends Activity {
             if (shown.get(i).id == r.id) return;
             startActivity(new Intent(this, RideSummaryActivity.class).putExtra(EXTRA_RIDE_ID, shown.get(i).id));
             finish();
+            overridePendingTransition(0, 0);
         }), Ui.below(this, 10));
         TextView hint = Ui.label(this, "Tap a ride to open it", 12, Ui.MUTED); hint.setPadding(0, Ui.dp(this, 8), 0, 0); card.addView(hint);
         return card;

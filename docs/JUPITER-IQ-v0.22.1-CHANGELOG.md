@@ -19,4 +19,8 @@ Opening screens played Android's full-width slide, which the rider found jarring
 ## Verification
 
 - 103/103 JVM tests pass. Lint: 0 errors, 37 warnings.
-- **Not yet installed:** USB debugging dropped before the install. The motion has not been seen on the phone.
+- Installed by USB on 10 December 2026 (backups `outputs/backups/jupiter-iq-20261210-104618.db` and `-104947.db`).
+- Checked on the phone:
+  - A temporary log showed every slide's start and end. Home → More went right (0 → 708), More → History left (708 → 236), History → Navigate right (236 → 472), Navigate → Home left (472 → 0).
+  - A screen recording of More → History, split into frames, shows one cut frame between the screens, then the pill gliding left from x 808 to 336 over about 30 frames with easing.
+- **Not checked:** the Today / Week / Month slide.

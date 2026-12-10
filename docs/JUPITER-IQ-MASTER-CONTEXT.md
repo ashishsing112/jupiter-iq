@@ -1713,6 +1713,7 @@ The current existence and accessibility of every historical file must be checked
 - Investigate cluster turn-by-turn protocol.
 - Validate supported pictograms and display fields.
 - Implement only technically supported navigation functionality.
+- **Planned:** destination suggestions on Navigate. History first, then Google Places autocomplete behind in-app safeguards, with a "Search in Google Maps" fallback. Waiting on the rider's Places API key. See [JUPITER-IQ-PLACES-AUTOCOMPLETE-PLAN.md](JUPITER-IQ-PLACES-AUTOCOMPLETE-PLAN.md).
 
 ### **Phase E — Final release**
 

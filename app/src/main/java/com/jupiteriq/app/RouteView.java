@@ -6,8 +6,9 @@ import android.view.*;
 import java.util.Locale;
 
 /**
- * Draws a ride's GPS route on its own, with no map tiles, so nothing about the route leaves the phone. The line is
- * coloured by GPS speed and left blank across gaps in the recording. The full-size view pans and pinch-zooms.
+ * Draws a ride's GPS route, coloured by GPS speed and left blank across gaps in the recording, optionally over darkened
+ * OpenStreetMap tiles (only tiles for the area in view are requested; the route itself never leaves the phone). The
+ * full-size view pans and pinch-zooms.
  */
 public final class RouteView extends View {
     static final int[] BAND_COLOURS = {0xFF8FA3B8, 0xFF4FC3F7, 0xFFFFB74D, 0xFFEF5350};
@@ -20,6 +21,10 @@ public final class RouteView extends View {
     private final GestureDetector gestures;
     private RouteGeometry route;
     private float zoom = 1f, panX, panY, insetDp = -1;
+    // OpenStreetMap under the route, when the maps switch is on; thumbnails never ask for tiles.
+    private boolean map;
+    private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF tileRect = new RectF();
     private float[] px = new float[0], py = new float[0];
 
     public RouteView(Context context, boolean interactive) {
@@ -42,6 +47,9 @@ public final class RouteView extends View {
             }
         });
     }
+
+    /** Lays OpenStreetMap under the route. */
+    public void setMap(boolean on) { map = on; if (on) tilePaint.setColorFilter(MapTiles.darkFilter()); invalidate(); }
 
     /** Space kept clear around the route, for a view drawn inside rounded corners. */
     public void setInset(float dp) { insetDp = dp; invalidate(); }
@@ -76,6 +84,7 @@ public final class RouteView extends View {
         double midX = (route.minX + route.maxX) / 2, midY = (route.minY + route.maxY) / 2;
         int n = route.size();
         for (int i = 0; i < n; i++) { px[i] = cx + (float) ((route.x[i] - midX) * scale); py[i] = cy - (float) ((route.y[i] - midY) * scale); }
+        if (map) drawTiles(canvas, scale, cx, cy, midX, midY);
 
         line.setStrokeWidth(interactive ? dp(4) : dp(2));
         for (int i = 1; i < n; i++) {
@@ -91,6 +100,30 @@ public final class RouteView extends View {
         fill.setColor(START); canvas.drawCircle(px[0], py[0], r, fill);
         fill.setColor(END); canvas.drawCircle(px[n - 1], py[n - 1], r, fill);
         if (interactive) drawScaleBar(canvas, scale);
+    }
+
+    /** The tiles covering the view, each placed by its corners in the route's own km grid. */
+    private void drawTiles(Canvas canvas, float scale, float cx, float cy, double midX, double midY) {
+        MapTiles tiles = MapTiles.get(getContext());
+        int z = MapTiles.zoomFor(scale, route.lat0, getResources().getDisplayMetrics().density);
+        double westKm = midX - cx / scale, eastKm = midX + (getWidth() - cx) / scale;
+        double northKm = midY + cy / scale, southKm = midY - (getHeight() - cy) / scale;
+        int last = (1 << z) - 1;
+        int x0 = Math.max(0, (int) Math.floor(MapTiles.tileX(route.lon(westKm), z))), x1 = Math.min(last, (int) Math.floor(MapTiles.tileX(route.lon(eastKm), z)));
+        int y0 = Math.max(0, (int) Math.floor(MapTiles.tileY(route.lat(northKm), z))), y1 = Math.min(last, (int) Math.floor(MapTiles.tileY(route.lat(southKm), z)));
+        if ((x1 - x0 + 1) * (y1 - y0 + 1) > 64) return; // never a flood of requests
+        for (int tx = x0; tx <= x1; tx++) for (int ty = y0; ty <= y1; ty++) {
+            Bitmap b = tiles.tile(z, tx, ty, this::invalidate);
+            if (b == null) continue;
+            double w = route.xKm(MapTiles.lon(tx, z)), e = route.xKm(MapTiles.lon(tx + 1, z));
+            double north = route.yKm(MapTiles.lat(ty, z)), south = route.yKm(MapTiles.lat(ty + 1, z));
+            tileRect.set(cx + (float) ((w - midX) * scale), cy - (float) ((north - midY) * scale), cx + (float) ((e - midX) * scale), cy - (float) ((south - midY) * scale));
+            canvas.drawBitmap(b, null, tileRect, tilePaint);
+        }
+        label.setTextAlign(Paint.Align.RIGHT);
+        float textSize = label.getTextSize(); label.setTextSize(dp(10));
+        canvas.drawText(MapTiles.ATTRIBUTION, getWidth() - dp(10), dp(16), label);
+        label.setTextSize(textSize);
     }
 
     private void drawScaleBar(Canvas canvas, float pxPerKm) {

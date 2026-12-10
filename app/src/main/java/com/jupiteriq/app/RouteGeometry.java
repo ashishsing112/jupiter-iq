@@ -18,13 +18,16 @@ public final class RouteGeometry {
     /** East and north of the route's centre, in km. */
     public final double[] x, y;
     public final double minX, maxX, minY, maxY;
+    /** The centre the km are measured from, so a map can be laid under the route. */
+    public final double lat0, lon0, kmPerDegLon;
 
     public RouteGeometry(long[] timeMs, double[] lat, double[] lon, float[] speedKmh) {
         this.timeMs = timeMs; this.speedKmh = speedKmh;
         int n = timeMs.length; x = new double[n]; y = new double[n];
-        double lat0 = 0, lon0 = 0;
-        for (int i = 0; i < n; i++) { lat0 += lat[i] / n; lon0 += lon[i] / n; }
-        double kmPerDegLon = KM_PER_DEG_LON_AT_EQUATOR * Math.cos(Math.toRadians(lat0));
+        double la = 0, lo = 0;
+        for (int i = 0; i < n; i++) { la += lat[i] / n; lo += lon[i] / n; }
+        lat0 = la; lon0 = lo;
+        kmPerDegLon = KM_PER_DEG_LON_AT_EQUATOR * Math.cos(Math.toRadians(lat0));
         double x0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y0 = Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
         for (int i = 0; i < n; i++) {
             x[i] = (lon[i] - lon0) * kmPerDegLon; y[i] = (lat[i] - lat0) * KM_PER_DEG_LAT;
@@ -34,6 +37,12 @@ public final class RouteGeometry {
     }
 
     public int size() { return timeMs.length; }
+
+    /** Km east of the centre for a longitude, and km north for a latitude, in the route's own projection. */
+    public double xKm(double lon) { return (lon - lon0) * kmPerDegLon; }
+    public double yKm(double lat) { return (lat - lat0) * KM_PER_DEG_LAT; }
+    public double lon(double xKm) { return lon0 + xKm / kmPerDegLon; }
+    public double lat(double yKm) { return lat0 + yKm / KM_PER_DEG_LAT; }
 
     /** Whether points i-1 and i belong to one continuous stretch of recording. */
     public boolean joined(int i) {

@@ -37,7 +37,7 @@ public class RideDetailActivity extends Activity {
         root.addView(Ui.number(this, String.format(Locale.ROOT, headline, r.distanceKm()), 44, Ui.INK));
         root.addView(Ui.text(this, r.distanceFromScooter() ? "Measured by the scooter's odometer" : "Measured by GPS", 13, Ui.SECONDARY));
 
-        RouteView map = new RouteView(this, true); map.setRoute(route);
+        RouteView map = new RouteView(this, true); map.setMap(MapTiles.enabled(this)); map.setRoute(route);
         LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(-1, Ui.dp(this, 340)); mapParams.topMargin = Ui.dp(this, 12);
         root.addView(map, mapParams);
         TextView key = Ui.text(this, Ui.legend(RouteView.BAND_COLOURS, new String[]{"<20", "20–35", "35–50", "50+ km/h"}), 12, Ui.SECONDARY);

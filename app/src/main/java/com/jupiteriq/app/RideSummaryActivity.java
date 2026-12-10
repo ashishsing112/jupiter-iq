@@ -48,7 +48,7 @@ public class RideSummaryActivity extends Activity {
         head.addView(Ui.label(this, RideHistory.dayLabel(r.startMs, now, zone) + " " + RideHistory.clock(r.startMs, zone), 14, Ui.MUTED));
         content.addView(head);
 
-        RouteView map = new RouteView(this, false); map.setInset(24); map.setRoute(route);
+        RouteView map = new RouteView(this, false); map.setInset(24); map.setMap(MapTiles.enabled(this)); map.setRoute(route);
         map.setBackground(Ui.rounded(this, Ui.CARD, 28)); map.setClipToOutline(true);
         content.addView(map, new LinearLayout.LayoutParams(-1, Ui.dp(this, 260)) {{ topMargin = Ui.dp(RideSummaryActivity.this, 16); }});
 

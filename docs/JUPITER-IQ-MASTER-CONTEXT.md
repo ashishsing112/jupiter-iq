@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.21.0-trips-first` (installed 10 December 2026)\
-**Version code:** 45 (database schema 8)\
+**Built version:** `0.22.0-osm-maps` (installed 10 December 2026)\
+**Version code:** 46 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — trips first on Home (v0.21.0, 10 December 2026)**
+## **Latest update — OpenStreetMap under the routes (v0.22.0, 10 December 2026)**
+
+Ride saved and ride details draw routes over darkened OpenStreetMap tiles, fetched by the app's own small tile loader (no library), cached 30 days, credited, and only for the area in view. This is the app's first internet use; More → "Maps under routes" turns it off. See [JUPITER-IQ-v0.22.0-CHANGELOG.md](JUPITER-IQ-v0.22.0-CHANGELOG.md).
+
+## **Trips first on Home (v0.21.0, 10 December 2026)**
 
 Home now leads with a trip card (Today / Week / Month: km ridden, trips, riding time, fuel cost). The streak is a slim strip, and the last-7-days chart and Ride saved's bars respond to taps. See [JUPITER-IQ-v0.21.0-CHANGELOG.md](JUPITER-IQ-v0.21.0-CHANGELOG.md).
 

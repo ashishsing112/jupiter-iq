@@ -15,7 +15,7 @@ public class MoreActivity extends Activity {
     private static final int EXPORT_REQUEST = 11, BACKUP_REQUEST = 13, RESTORE_REQUEST = 14;
     private final ZoneId zone = ZoneId.systemDefault();
     private TextView lastBackup;
-    private Button monitoring, pause, gpsMode, speedSource;
+    private Button monitoring, pause, gpsMode, speedSource, maps;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -34,6 +34,7 @@ public class MoreActivity extends Activity {
         pause = button("", this::editPause); root.addView(pause);
         gpsMode = button("", this::toggleGpsMode); root.addView(gpsMode);
         speedSource = button("", this::toggleSpeedSource); root.addView(speedSource);
+        maps = button("", () -> flip(MapTiles.PREF_MAPS)); root.addView(maps);
         root.addView(button("Battery and background settings", this::openBatterySettings));
 
         root.addView(caption("SCOOTER AND DIAGNOSTICS"));
@@ -44,7 +45,8 @@ public class MoreActivity extends Activity {
         root.addView(caption("ABOUT"));
         root.addView(Ui.text(this, "Monitoring turns on whenever Jupiter IQ opens: rides start by themselves when the scooter switches on, and GPS sleeps while it is off. "
                 + "With Bluetooth and the status heartbeat on, speed, odometer, range and economy come from the scooter; GPS records the route. "
-                + "Every app-visible Bluetooth payload is preserved before decoding. Nothing leaves the phone unless you export or back it up.", 13, Ui.SECONDARY));
+                + "Every app-visible Bluetooth payload is preserved before decoding. Nothing leaves the phone unless you export or back it up; with maps on, "
+                + "OpenStreetMap is asked for the map tiles of the area a ride map shows, never for your rides.", 13, Ui.SECONDARY));
         root.addView(Ui.text(this, "Jupiter IQ " + Ui.version(this) + "  •  database schema " + RideDatabase.SCHEMA_VERSION, 13, Ui.SECONDARY));
         setContentView(Ui.screen(this, root, 3));
     }
@@ -59,6 +61,7 @@ public class MoreActivity extends Activity {
         long until = Monitoring.pausedUntil(this);
         pause.setText(until > 0 ? "TVS Connect has the scooter until " + RideHistory.clock(until, zone) + " · Resume" : "Let TVS Connect use the scooter");
         gpsMode.setText(prefs().getBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER, true) ? "GPS: only while scooter is on" : "GPS: always on while monitoring");
+        maps.setText(MapTiles.enabled(this) ? "Maps under routes: OpenStreetMap (online)" : "Maps under routes: off (routes only, nothing online)");
         speedSource.setText(prefs().getBoolean(RideMonitoringService.PREF_SCOOTER_SPEED, true) ? "Speed: scooter speedometer (GPS if not connected)" : "Speed: GPS");
     }
 

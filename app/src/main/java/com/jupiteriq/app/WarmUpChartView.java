@@ -51,7 +51,7 @@ final class WarmUpChartView extends View {
         int[] colours = new int[drawn.size()]; float[] widths = new float[drawn.size()];
         for (int i = 0; i < drawn.size(); i++) {
             boolean latest = i == drawn.size() - 1, cold = drawn.get(i).endedCold();
-            colours[i] = latest ? Ui.TEAL : cold ? Ui.CORAL : 0x668C95A6;
+            colours[i] = latest ? Ui.TEAL : cold ? Ui.CORAL : Ui.alpha(Ui.MUTED, 0x66);
             widths[i] = latest ? 2.5f : cold ? 2f : 1.5f;
         }
         WarmUpChartView chart = new WarmUpChartView(c);

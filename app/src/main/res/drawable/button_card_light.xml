@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The light theme's card button: white, with a dark ripple. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:insetTop="4dp" android:insetBottom="4dp">
+    <ripple android:color="#1F000000">
+        <item>
+            <shape android:shape="rectangle">
+                <solid android:color="@color/card_light" />
+                <corners android:radius="18dp" />
+            </shape>
+        </item>
+    </ripple>
+</inset>

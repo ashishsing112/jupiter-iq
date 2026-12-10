@@ -8,7 +8,7 @@ import android.view.WindowInsets;
 import android.widget.*;
 import java.util.*;
 
-public class OdometerActivity extends Activity {
+public class OdometerActivity extends ThemedActivity {
     static final String PREFS="odometer_check", ACTIVE_ID="active_id", START_KM="start_km";
     private EditText reading; private TextView status; private ListView history; private Button action;
     private RideDatabase db; private SharedPreferences prefs;

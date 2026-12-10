@@ -11,7 +11,7 @@ import java.util.List;
  * Detailed stats for the period chosen on Stats: where riding time goes with each band's time, fuel economy at every
  * speed (tap a bar for its figures) and the last ten rides' engine warm-up, each with its sentence.
  */
-public class StatsDetailActivity extends Activity {
+public class StatsDetailActivity extends ThemedActivity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         int period = getIntent().getIntExtra(StatsActivity.EXTRA_PERIOD, 1);

@@ -17,7 +17,7 @@ import java.util.Locale;
  * stopped, the best speed for fuel, engine warm-up), each with a small chart. "Detailed stats" opens the full charts
  * for the same period. Every figure and sentence is worked out from the rides each time the screen opens.
  */
-public class StatsActivity extends Activity {
+public class StatsActivity extends ThemedActivity {
     static final String[] PERIODS = {"Week", "Month", "All time"};
     static final String EXTRA_PERIOD = "period";
     private static final String PREF_PERIOD = "stats_period";

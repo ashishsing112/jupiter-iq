@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** One ride in detail: its route, figures on two cards, where its time went, and speed, engine and temperature charts, each on a card. */
-public class RideDetailActivity extends Activity {
+public class RideDetailActivity extends ThemedActivity {
     static final String EXTRA_RIDE_ID = "ride_id";
     private static final long SPEED_BUCKET_MS = 5_000L;
 
@@ -40,8 +40,8 @@ public class RideDetailActivity extends Activity {
         map.setBackground(Ui.rounded(this, Ui.CARD, 24)); map.setClipToOutline(true);
         LinearLayout.LayoutParams mapParams = new LinearLayout.LayoutParams(-1, Ui.dp(this, 340)); mapParams.topMargin = Ui.dp(this, 14);
         root.addView(map, mapParams);
-        root.addView(note(Ui.legend(RouteView.BAND_COLOURS, new String[]{"<20", "20–35", "35–50", "50+ km/h"})));
-        root.addView(note("Green: start, white: end. Pinch to zoom." + (route.segments().size() > 1 ? " Gaps in GPS recording are left blank." : "")));
+        root.addView(note(Ui.legend(RouteView.bandColours(), new String[]{"<20", "20–35", "35–50", "50+ km/h"})));
+        root.addView(note("Green: start, " + (Ui.dark ? "white" : "black") + ": end. Pinch to zoom." + (route.segments().size() > 1 ? " Gaps in GPS recording are left blank." : "")));
 
         Double avg = r.movingAverageKmh();
         root.addView(statCard("Time and speed",
@@ -65,7 +65,7 @@ public class RideDetailActivity extends Activity {
 
         SpeedChartView chart = new SpeedChartView(this);
         chart.setData(r.startMs, r.endMs, scooter, new SpeedSeries(route.timeMs, route.speedKmh));
-        root.addView(chartCard("Speed", chart, 180, Ui.legend(new int[]{SpeedChartView.SCOOTER, SpeedChartView.GPS},
+        root.addView(chartCard("Speed", chart, 180, Ui.legend(new int[]{SpeedChartView.scooterColour(), SpeedChartView.gpsColour()},
                 new String[]{scooter.size() > 0 ? "speedometer" : "speedometer (no data)", "GPS"})), Ui.below(this, 12));
 
         EngineChartView engineChart = new EngineChartView(this);

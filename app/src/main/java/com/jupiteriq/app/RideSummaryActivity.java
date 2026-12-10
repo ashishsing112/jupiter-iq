@@ -13,7 +13,7 @@ import java.util.*;
  * leaves the riding streak. Opens by itself when a ride is saved with the app in view, and from the last ride on Home.
  * The full numbers and the speed chart stay on {@link RideDetailActivity}.
  */
-public class RideSummaryActivity extends Activity {
+public class RideSummaryActivity extends ThemedActivity {
     static final String EXTRA_RIDE_ID = "ride_id";
     /** A ride that ended this recently is announced as just saved. */
     private static final long JUST_SAVED_MS = 15 * 60_000L;

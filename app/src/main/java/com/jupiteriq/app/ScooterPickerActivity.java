@@ -14,7 +14,7 @@ import java.util.List;
 
 /** Chooses which scooter monitoring looks for: a short open scan, scooters listed first, one tap to switch. */
 @SuppressLint("MissingPermission")
-public class ScooterPickerActivity extends Activity {
+public class ScooterPickerActivity extends ThemedActivity {
     static final String PREF_PREVIOUS_ADDRESS = "previous_scooter_address";
     private static final long SCAN_MS = 15_000L, REDRAW_MS = 500L;
     private static final int PERMISSION_REQUEST = 21;

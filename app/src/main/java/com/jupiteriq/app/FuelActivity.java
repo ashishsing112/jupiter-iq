@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** Fill-ups with the mileage and running cost they add up to. The odometer comes from the scooter where it can. */
-public class FuelActivity extends Activity {
+public class FuelActivity extends ThemedActivity {
     /** The Jupiter 125 holds about 5.1 litres, so anything far above is a typing slip. */
     private static final double MAX_LITRES = 8;
     private RideDatabase db;

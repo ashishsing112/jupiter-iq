@@ -8,12 +8,50 @@ import android.widget.*;
 
 /** Small view helpers shared by the app's screens. */
 final class Ui {
-    static final int SECONDARY = 0xFF8C95A6;
-    // The Mix look (7 Dec 2026 redesign): dark ground, and each accent has one job. Teal is live and riding, coral is
-    // streaks and achievements, lime is milestones and money, amber is problems.
-    static final int BG = 0xFF0D1017, CARD = 0xFF161B24, CARD_HI = 0xFF1D2430, BAR = 0xFF2A3240, INK = 0xFFF2F4F8, MUTED = 0xFF8C95A6,
-            TEAL = 0xFF2EE6C5, ON_TEAL = 0xFF06231E, CORAL = 0xFFFF6B4A, ON_CORAL = 0xFF1A0F0B, LIME = 0xFFC6F24E, ON_LIME = 0xFF10140A,
-            AMBER = 0xFFFFB547;
+    // The Mix look (7 Dec 2026 redesign), in dark and light. Each accent has one job: teal is live and riding, coral is
+    // streaks and achievements, lime is milestones and money, amber is problems. Light mode darkens the accents so they
+    // read on white, and fills (lime card, coral strip, teal band) carry white text instead of near-black.
+    static int BG, CARD, CARD_HI, BAR, INK, MUTED, SECONDARY, TEAL, ON_TEAL, CORAL, ON_CORAL, LIME, ON_LIME, AMBER,
+            /** Warning cards, and chart grid lines. */
+            WARN_BG, WARN_INK, GRID;
+    /** True while the dark palette is in use. */
+    static boolean dark;
+    static final String PREF_THEME = "theme_mode";
+    static final int THEME_SYSTEM = 0, THEME_LIGHT = 1, THEME_DARK = 2;
+    static final String[] THEME_NAMES = {"System", "Light", "Dark"};
+
+    static { palette(true); }
+
+    /** The rider's choice in Settings: system, light or dark. */
+    static int themeChoice(Context c) { return c.getSharedPreferences("jupiter", Context.MODE_PRIVATE).getInt(PREF_THEME, THEME_SYSTEM); }
+
+    /** Whether screens should be dark now: the rider's choice, or the phone's setting when it is System. */
+    static boolean wantsDark(Context c) {
+        int choice = themeChoice(c);
+        if (choice != THEME_SYSTEM) return choice == THEME_DARK;
+        return (c.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Picks the palette every screen is about to be built with. */
+    static void applyTheme(Context c) { palette(wantsDark(c)); }
+
+    private static void palette(boolean useDark) {
+        dark = useDark;
+        if (useDark) {
+            BG = 0xFF0D1017; CARD = 0xFF161B24; CARD_HI = 0xFF1D2430; BAR = 0xFF2A3240; INK = 0xFFF2F4F8; MUTED = 0xFF8C95A6;
+            TEAL = 0xFF2EE6C5; ON_TEAL = 0xFF06231E; CORAL = 0xFFFF6B4A; ON_CORAL = 0xFF1A0F0B; LIME = 0xFFC6F24E; ON_LIME = 0xFF10140A;
+            AMBER = 0xFFFFB547; WARN_BG = 0xFF2A1F0E; WARN_INK = 0xFFFFD9A0; GRID = 0xFF262C33;
+        } else {
+            BG = 0xFFF3F4F7; CARD = 0xFFFFFFFF; CARD_HI = 0xFFECEEF2; BAR = 0xFFDCE0E7; INK = 0xFF12161F; MUTED = 0xFF5F6878;
+            TEAL = 0xFF00876F; ON_TEAL = 0xFFFFFFFF; CORAL = 0xFFE0482B; ON_CORAL = 0xFFFFFFFF; LIME = 0xFF548300; ON_LIME = 0xFFFFFFFF;
+            AMBER = 0xFFA85F00; WARN_BG = 0xFFFFF1DC; WARN_INK = 0xFF6B3E00; GRID = 0xFFE3E6EB;
+        }
+        SECONDARY = MUTED;
+    }
+
+    /** {@code colour} at {@code alpha} (0–255). */
+    static int alpha(int colour, int alpha) { return (colour & 0x00FFFFFF) | (alpha << 24); }
+
     static final android.graphics.Typeface NUMBERS = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL),
             LABELS = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
 
@@ -168,7 +206,7 @@ final class Ui {
     /** {@link #navRow} with the title in a colour of its own, amber for Stop and exit. */
     static LinearLayout navRow(Context c, String title, int titleColour, TextView detail, boolean chevron, Runnable onTap) {
         LinearLayout row = box(row(c), CARD, 22, 16); row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setForeground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22FFFFFF), null, rounded(c, INK, 22)));
+        row.setForeground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(alpha(INK, 0x22)), null, rounded(c, INK, 22)));
         LinearLayout words = column(c);
         words.addView(label(c, title, 16, titleColour));
         if (detail != null) { detail.setPadding(0, dp(c, 2), 0, 0); words.addView(detail); }

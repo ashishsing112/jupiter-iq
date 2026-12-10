@@ -15,7 +15,7 @@ import java.util.Locale;
  * The Rides tab: every ride grouped by day, each a card with its route. Totals and charts are on Stats.
  * A ride says how it ended only when something went wrong. Tap a ride to see it on Ride saved.
  */
-public class HistoryActivity extends Activity {
+public class HistoryActivity extends ThemedActivity {
     private RideDatabase db;
     private TextView empty;
     private final List<Object> rows = new ArrayList<>();

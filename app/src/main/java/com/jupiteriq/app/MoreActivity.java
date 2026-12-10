@@ -11,7 +11,7 @@ import java.util.List;
  * The More tab: the fuel log, lending the scooter to TVS Connect, then Your data, Settings and Advanced, each a
  * screen of its own, and a clean way to exit.
  */
-public class MoreActivity extends Activity {
+public class MoreActivity extends ThemedActivity {
     private final ZoneId zone = ZoneId.systemDefault();
     private TextView pause, data, monitoringLine;
 

@@ -11,7 +11,7 @@ import android.widget.*;
 import java.util.List;
 
 /** Turn-by-turn directions in Google Maps, while monitoring records the ride, with optional turn arrows on the scooter's cluster. */
-public class NavigateActivity extends Activity {
+public class NavigateActivity extends ThemedActivity {
     private static final String MAPS_PACKAGE = MapsNavigationListener.MAPS_PACKAGE;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private EditText destination;

@@ -9,7 +9,7 @@ import android.view.*;
 import android.widget.*;
 import java.util.*;
 
-public final class BluetoothIntelligenceActivity extends Activity {
+public final class BluetoothIntelligenceActivity extends ThemedActivity {
     private static final int IMPORT_CSV=71;
     private static final int PHONE_PERMISSIONS=72;
     private LinearLayout content; private Button heartbeatButton,phoneButton,rawButton;

@@ -19,7 +19,7 @@ import java.util.*;
  * numbers. Problems appear only when there is one, each with what to tap to fix it. Opening the app turns monitoring
  * on; its switch is in More.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends ThemedActivity {
     private static final int PERMISSION_REQUEST = 10, ENABLE_BLUETOOTH_REQUEST = 12;
     private final ZoneId zone = ZoneId.systemDefault();
     private TextView chipText, speed, speedSource, turnDistance, turnText, turnEta, turnArrow;
@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8));
         chipDot = new View(this); chipDot.setBackground(Ui.rounded(this, Ui.MUTED, 4));
         chip.addView(chipDot, new LinearLayout.LayoutParams(Ui.dp(this, 8), Ui.dp(this, 8)));
-        chipText = Ui.label(this, "", 12, 0xFFB9C1CE); chipText.setPadding(Ui.dp(this, 8), 0, 0, 0); chip.addView(chipText);
+        chipText = Ui.label(this, "", 12, Ui.MUTED); chipText.setPadding(Ui.dp(this, 8), 0, 0, 0); chip.addView(chipText);
         header.addView(chip);
         screen.addView(header);
 
@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
         LinearLayout card = Ui.box(Ui.column(this), Ui.LIME, 24, 16);
         milestoneValue = Ui.number(this, "", 26, Ui.ON_LIME); card.addView(milestoneValue);
         milestoneLabel = Ui.label(this, "", 14, Ui.ON_LIME); milestoneLabel.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 10)); card.addView(milestoneLabel);
-        FrameLayout track = new FrameLayout(this); track.setBackground(Ui.rounded(this, 0x2E10140A, 4));
+        FrameLayout track = new FrameLayout(this); track.setBackground(Ui.rounded(this, Ui.alpha(Ui.ON_LIME, 0x2E), 4));
         milestoneFill = new View(this); milestoneFill.setBackground(Ui.rounded(this, Ui.ON_LIME, 4));
         track.addView(milestoneFill, new FrameLayout.LayoutParams(0, -1));
         card.addView(track, new LinearLayout.LayoutParams(-1, Ui.dp(this, 8)));
@@ -387,7 +387,7 @@ public class MainActivity extends Activity {
         String scooter = isMonitoring() ? DashboardText.scooter(bleState) : "Not recording";
         boolean live = scooter.equals("Scooter connected");
         chipText.setText(live ? (ridingShown ? "Scooter live" : "Scooter on") : scooter.equals("Looking for the scooter") ? "Scooter off" : scooter);
-        chipDot.setBackground(Ui.rounded(this, live ? Ui.TEAL : isMonitoring() ? 0xFF5B6575 : Ui.AMBER, 4));
+        chipDot.setBackground(Ui.rounded(this, live ? Ui.TEAL : isMonitoring() ? Ui.MUTED : Ui.AMBER, 4));
     }
 
     /** Shows only what is wrong now, each with the tap that fixes it. Rebuilt only when the set of problems changes. */
@@ -424,9 +424,9 @@ public class MainActivity extends Activity {
     }
 
     private void warning(String title, String text, Runnable fix) {
-        LinearLayout w = Ui.box(Ui.column(this), 0xFF2A1F0E, 18, 14);
+        LinearLayout w = Ui.box(Ui.column(this), Ui.WARN_BG, 18, 14);
         w.addView(Ui.label(this, title, 15, Ui.AMBER));
-        TextView t = Ui.label(this, text, 13, 0xFFFFD9A0); t.setPadding(0, Ui.dp(this, 2), 0, 0); w.addView(t);
+        TextView t = Ui.label(this, text, 13, Ui.WARN_INK); t.setPadding(0, Ui.dp(this, 2), 0, 0); w.addView(t);
         w.setOnClickListener(v -> fix.run());
         warnings.addView(w, Ui.below(this, 12));
     }

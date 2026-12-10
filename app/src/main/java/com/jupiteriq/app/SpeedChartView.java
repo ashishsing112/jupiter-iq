@@ -7,7 +7,8 @@ import java.time.ZoneId;
 
 /** Speed through a ride: the scooter's speedometer and GPS on one time axis, broken where readings stop. */
 public final class SpeedChartView extends View {
-    static final int SCOOTER = 0xFF4FC3F7, GPS = 0xFF7A8794;
+    static int scooterColour() { return Ui.dark ? 0xFF4FC3F7 : 0xFF0288D1; }
+    static int gpsColour() { return Ui.dark ? 0xFF7A8794 : 0xFFA3ABB8; }
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG), grid = new Paint(), label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private SpeedSeries scooter, gps;
     private long fromMs, toMs;
@@ -38,8 +39,8 @@ public final class SpeedChartView extends View {
         label.setTextAlign(Paint.Align.LEFT); canvas.drawText(RideHistory.clock(fromMs, zone), left, getHeight() - dp(6), label);
         label.setTextAlign(Paint.Align.RIGHT); canvas.drawText(RideHistory.clock(toMs, zone), right, getHeight() - dp(6), label);
         label.setTextAlign(Paint.Align.CENTER); canvas.drawText("km/h", (left + right) / 2, getHeight() - dp(6), label);
-        plot(canvas, gps, GPS, dp(1.5f), left, right, top, bottom, top20);
-        plot(canvas, scooter, SCOOTER, dp(2), left, right, top, bottom, top20);
+        plot(canvas, gps, gpsColour(), dp(1.5f), left, right, top, bottom, top20);
+        plot(canvas, scooter, scooterColour(), dp(2), left, right, top, bottom, top20);
     }
 
     private void plot(Canvas canvas, SpeedSeries s, int colour, float width, float left, float right, float top, float bottom, float maxKmh) {

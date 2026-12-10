@@ -5,16 +5,20 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.28.0-simpler-more` (installed 10 December 2026)\
-**Version code:** 57 (database schema 8)\
+**Built version:** `0.29.0-light-theme` (installed 10 December 2026)\
+**Version code:** 58 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — simpler More and Ride details (v0.28.0, 10 December 2026)**
+## **Latest update — light theme (v0.29.0, 10 December 2026)**
 
-More is now six cards: Fuel log, Let TVS Connect use the scooter, Your data, Settings, Advanced, and Stop and exit. Backup, restore, export and free up space are on Your data; the on/off settings on Settings; the scooter picker, Bluetooth intelligence and Trip A check on Advanced. Ride details is all cards. Next, as agreed: a light theme, with the choice on Settings. See [JUPITER-IQ-v0.28.0-CHANGELOG.md](JUPITER-IQ-v0.28.0-CHANGELOG.md).
+Settings → Appearance offers System, Light or Dark. System, the default, follows the phone. Every screen extends `ThemedActivity`, which applies `Ui`'s light or dark palette before building, and rebuilds when the choice changes. Light mode uses plain OpenStreetMap tiles. See [JUPITER-IQ-v0.29.0-CHANGELOG.md](JUPITER-IQ-v0.29.0-CHANGELOG.md).
+
+## **Simpler More and Ride details (v0.28.0, 10 December 2026)**
+
+More is now six cards: Fuel log, Let TVS Connect use the scooter, Your data, Settings, Advanced, and Stop and exit. Backup, restore, export and free up space are on Your data; the on/off settings on Settings; the scooter picker, Bluetooth intelligence and Trip A check on Advanced. Ride details is all cards. See [JUPITER-IQ-v0.28.0-CHANGELOG.md](JUPITER-IQ-v0.28.0-CHANGELOG.md).
 
 ## **Stats tab (v0.27.0, 10 December 2026)**
 

@@ -6,16 +6,17 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.*;
 
-/** How Jupiter IQ records, from More: monitoring, GPS, where speed comes from, maps, and Android's battery rules. Tap a row to change it. */
-public class SettingsActivity extends Activity {
-    private TextView monitoring, gpsMode, speedSource, maps;
+/** From More: appearance, then how Jupiter IQ records (monitoring, GPS, where speed comes from, maps) and Android's battery rules. Tap a row to change it. */
+public class SettingsActivity extends ThemedActivity {
+    private TextView appearance, monitoring, gpsMode, speedSource, maps;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout root = Ui.column(this);
         root.addView(Ui.title(this, "Settings"));
-        monitoring = Ui.detail(this, ""); gpsMode = Ui.detail(this, ""); speedSource = Ui.detail(this, ""); maps = Ui.detail(this, "");
-        root.addView(Ui.navRow(this, "Monitoring", monitoring, false, this::toggleMonitoring), Ui.below(this, 16));
+        appearance = Ui.detail(this, ""); monitoring = Ui.detail(this, ""); gpsMode = Ui.detail(this, ""); speedSource = Ui.detail(this, ""); maps = Ui.detail(this, "");
+        root.addView(Ui.navRow(this, "Appearance", appearance, false, this::chooseAppearance), Ui.below(this, 16));
+        root.addView(Ui.navRow(this, "Monitoring", monitoring, false, this::toggleMonitoring), Ui.below(this, 10));
         root.addView(Ui.navRow(this, "GPS", gpsMode, false, () -> flip(RideMonitoringService.PREF_GPS_WITH_SCOOTER)), Ui.below(this, 10));
         root.addView(Ui.navRow(this, "Speed", speedSource, false, () -> flip(RideMonitoringService.PREF_SCOOTER_SPEED)), Ui.below(this, 10));
         root.addView(Ui.navRow(this, "Maps under routes", maps, false, () -> flip(MapTiles.PREF_MAPS)), Ui.below(this, 10));
@@ -27,10 +28,23 @@ public class SettingsActivity extends Activity {
     @Override protected void onResume() { super.onResume(); updateLabels(); }
 
     private void updateLabels() {
+        int theme = Ui.themeChoice(this);
+        appearance.setText(theme == Ui.THEME_SYSTEM ? "System: follows the phone, " + (Ui.dark ? "dark" : "light") + " now" : Ui.THEME_NAMES[theme]);
         monitoring.setText(Monitoring.isOn(this) ? "On: rides record by themselves" : "Off until Jupiter IQ is next opened");
         gpsMode.setText(prefs().getBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER, true) ? "Only while the scooter is on" : "Always on while monitoring");
         speedSource.setText(prefs().getBoolean(RideMonitoringService.PREF_SCOOTER_SPEED, true) ? "Scooter speedometer (GPS if not connected)" : "GPS");
         maps.setText(MapTiles.enabled(this) ? "OpenStreetMap (online)" : "Off: routes only, nothing online");
+    }
+
+    /** Light, dark, or the phone's setting. The screen rebuilds at once; the others rebuild as they come back. */
+    private void chooseAppearance() {
+        new AlertDialog.Builder(this).setTitle("Appearance")
+                .setSingleChoiceItems(Ui.THEME_NAMES, Ui.themeChoice(this), (d, which) -> {
+                    prefs().edit().putInt(Ui.PREF_THEME, which).apply();
+                    d.dismiss();
+                    if (Ui.wantsDark(this) != Ui.dark) recreate(); else updateLabels();
+                })
+                .setNegativeButton("Cancel", null).show();
     }
 
     private void toggleMonitoring() {

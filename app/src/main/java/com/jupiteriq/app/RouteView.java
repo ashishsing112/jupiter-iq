@@ -11,8 +11,18 @@ import java.util.Locale;
  * full-size view pans and pinch-zooms.
  */
 public final class RouteView extends View {
-    static final int[] BAND_COLOURS = {0xFF8FA3B8, 0xFF4FC3F7, 0xFFFFB74D, 0xFFEF5350};
-    private static final int BACKGROUND = 0xFF15191E, START = 0xFF66BB6A, END = 0xFFFFFFFF, GRID = 0xFF262C33;
+    private static final int START = 0xFF66BB6A;
+    /** Fixed when the view is built; a theme change rebuilds the screen. */
+    private final int[] bands = bandColours();
+
+    /** Route colours by speed band, darker in the light theme so they read on a light map. */
+    static int[] bandColours() {
+        return Ui.dark ? new int[]{0xFF8FA3B8, 0xFF4FC3F7, 0xFFFFB74D, 0xFFEF5350} : new int[]{0xFF7A8899, 0xFF0288D1, 0xFFEF6C00, 0xFFD32F2F};
+    }
+
+    private static int background() { return Ui.dark ? 0xFF15191E : 0xFFE8EBF0; }
+    private static int end() { return Ui.dark ? 0xFFFFFFFF : Ui.INK; }
+    private static int scaleColour() { return Ui.dark ? 0xFFB8C2CC : Ui.MUTED; }
     private static final float MAX_ZOOM = 40f;
 
     private final boolean interactive;
@@ -31,7 +41,7 @@ public final class RouteView extends View {
         super(context);
         this.interactive = interactive;
         line.setStyle(Paint.Style.STROKE); line.setStrokeCap(Paint.Cap.ROUND); line.setStrokeJoin(Paint.Join.ROUND);
-        label.setColor(0xFFB8C2CC); label.setTextSize(dp(12));
+        label.setColor(scaleColour()); label.setTextSize(dp(12));
         scaler = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector d) { zoomAround(d.getScaleFactor(), d.getFocusX(), d.getFocusY()); return true; }
         });
@@ -49,7 +59,7 @@ public final class RouteView extends View {
     }
 
     /** Lays OpenStreetMap under the route. */
-    public void setMap(boolean on) { map = on; if (on) tilePaint.setColorFilter(MapTiles.darkFilter()); invalidate(); }
+    public void setMap(boolean on) { map = on; tilePaint.setColorFilter(on && Ui.dark ? MapTiles.darkFilter() : null); invalidate(); }
 
     /** Space kept clear around the route, for a view drawn inside rounded corners. */
     public void setInset(float dp) { insetDp = dp; invalidate(); }
@@ -72,7 +82,7 @@ public final class RouteView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        canvas.drawColor(BACKGROUND);
+        canvas.drawColor(background());
         if (route == null || route.size() == 0) {
             if (interactive) { label.setTextAlign(Paint.Align.CENTER); canvas.drawText("No GPS route was recorded for this ride", getWidth() / 2f, getHeight() / 2f, label); }
             return;
@@ -89,16 +99,16 @@ public final class RouteView extends View {
         line.setStrokeWidth(interactive ? dp(4) : dp(2));
         for (int i = 1; i < n; i++) {
             if (!route.joined(i)) continue;
-            line.setColor(BAND_COLOURS[RouteGeometry.speedBand(route.speedKmh[i])]);
+            line.setColor(bands[RouteGeometry.speedBand(route.speedKmh[i])]);
             canvas.drawLine(px[i - 1], py[i - 1], px[i], py[i], line);
         }
-        fill.setColor(BAND_COLOURS[0]);
+        fill.setColor(bands[0]);
         for (int[] s : route.segments()) if (s[0] == s[1]) canvas.drawCircle(px[s[0]], py[s[0]], line.getStrokeWidth() / 2, fill);
 
         float r = interactive ? dp(7) : dp(3);
-        fill.setColor(BACKGROUND); canvas.drawCircle(px[0], py[0], r + dp(2), fill); canvas.drawCircle(px[n - 1], py[n - 1], r + dp(2), fill);
+        fill.setColor(background()); canvas.drawCircle(px[0], py[0], r + dp(2), fill); canvas.drawCircle(px[n - 1], py[n - 1], r + dp(2), fill);
         fill.setColor(START); canvas.drawCircle(px[0], py[0], r, fill);
-        fill.setColor(END); canvas.drawCircle(px[n - 1], py[n - 1], r, fill);
+        fill.setColor(end()); canvas.drawCircle(px[n - 1], py[n - 1], r, fill);
         if (interactive) drawScaleBar(canvas, scale);
     }
 
@@ -129,7 +139,7 @@ public final class RouteView extends View {
     private void drawScaleBar(Canvas canvas, float pxPerKm) {
         double km = RouteGeometry.scaleBarKm(getWidth() * 0.3 / pxPerKm);
         float len = (float) (km * pxPerKm), x = dp(14), y = getHeight() - dp(14);
-        line.setColor(0xFFB8C2CC); line.setStrokeWidth(dp(2));
+        line.setColor(scaleColour()); line.setStrokeWidth(dp(2));
         canvas.drawLine(x, y, x + len, y, line);
         canvas.drawLine(x, y - dp(5), x, y, line); canvas.drawLine(x + len, y - dp(5), x + len, y, line);
         label.setTextAlign(Paint.Align.LEFT);
@@ -153,5 +163,5 @@ public final class RouteView extends View {
 
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
 
-    static int gridColour() { return GRID; }
+    static int gridColour() { return Ui.GRID; }
 }

@@ -15,7 +15,8 @@ import java.util.Locale;
  */
 @android.annotation.SuppressLint("ViewConstructor") // built in code only
 final class SpeedDonutView extends View {
-    static final int[] COLOURS = {Ui.CORAL, Ui.AMBER, Ui.TEAL, Ui.LIME};
+    /** Amber is darkened for text in the light theme, too dull for a slice, so the ring keeps a brighter one there. */
+    static int[] colours() { return new int[]{Ui.CORAL, Ui.dark ? Ui.AMBER : 0xFFF2A007, Ui.TEAL, Ui.LIME}; }
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG), big = new Paint(Paint.ANTI_ALIAS_FLAG), small = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF oval = new RectF();
     private final RidingProfile profile;
@@ -47,7 +48,7 @@ final class SpeedDonutView extends View {
         LinearLayout legend = Ui.column(c); legend.setPadding(Ui.dp(c, 18), 0, 0, 0);
         for (int b = 0; b < RidingProfile.TIME_BANDS.length; b++) {
             LinearLayout line = Ui.row(c); line.setGravity(Gravity.CENTER_VERTICAL);
-            View dot = new View(c); dot.setBackground(Ui.rounded(c, COLOURS[b], 4));
+            View dot = new View(c); dot.setBackground(Ui.rounded(c, colours()[b], 4));
             line.addView(dot, new LinearLayout.LayoutParams(Ui.dp(c, 10), Ui.dp(c, 10)));
             TextView name = Ui.label(c, RidingProfile.TIME_BANDS[b], 13, Ui.INK); name.setPadding(Ui.dp(c, 8), 0, 0, 0);
             line.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
@@ -69,7 +70,7 @@ final class SpeedDonutView extends View {
         for (int b = 0; b < RidingProfile.TIME_BANDS.length; b++) {
             float sweep = (float) (360.0 * profile.share(b));
             float visible = Math.min(sweep, Math.max(0, total - (start + 90f)));
-            if (visible > gap * 2) { ring.setColor(COLOURS[b]); canvas.drawArc(oval, start + gap / 2, visible - gap, false, ring); }
+            if (visible > gap * 2) { ring.setColor(colours()[b]); canvas.drawArc(oval, start + gap / 2, visible - gap, false, ring); }
             start += sweep;
         }
         if (mini) return;

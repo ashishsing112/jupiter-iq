@@ -12,7 +12,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 /** Your data, from More: back up, restore, export everything as JSON, and free up space. */
-public class DataActivity extends Activity {
+public class DataActivity extends ThemedActivity {
     static final String PREF_LAST_BACKUP_MS = "last_backup_ms";
     private static final int EXPORT_REQUEST = 11, BACKUP_REQUEST = 13, RESTORE_REQUEST = 14;
     private final ZoneId zone = ZoneId.systemDefault();

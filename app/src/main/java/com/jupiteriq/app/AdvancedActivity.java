@@ -6,7 +6,7 @@ import android.os.Bundle;
 import android.widget.*;
 
 /** The tools a rider rarely needs, from More: picking the scooter, the Bluetooth research screen and the Trip A check. */
-public class AdvancedActivity extends Activity {
+public class AdvancedActivity extends ThemedActivity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout root = Ui.column(this);

@@ -43,4 +43,39 @@
         <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:textColorSecondary">@color/muted</item>
     </style>
+
+    <!-- The light Mix, chosen in Settings or by the phone's light mode. -->
+    <style name="JupiterIQ.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg_light</item>
+        <item name="android:colorBackground">@color/bg_light</item>
+        <item name="android:statusBarColor">@color/bg_light</item>
+        <item name="android:navigationBarColor">@color/bg_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/teal_light</item>
+        <item name="android:colorControlActivated">@color/teal_light</item>
+        <item name="android:textColorPrimary">@color/ink_light</item>
+        <item name="android:textColorSecondary">@color/muted_light</item>
+        <item name="android:textColorHint">@color/muted_light</item>
+        <item name="android:buttonStyle">@style/JupiterIQ.Light.Button</item>
+        <item name="android:alertDialogTheme">@style/JupiterIQ.Light.Dialog</item>
+        <item name="android:windowAnimationStyle">@style/JupiterIQ.Cut</item>
+    </style>
+
+    <style name="JupiterIQ.Light.Button" parent="@style/JupiterIQ.Button">
+        <item name="android:background">@drawable/button_card_light</item>
+        <item name="android:textColor">@color/ink_light</item>
+    </style>
+
+    <style name="JupiterIQ.Light.Dialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorBackground">@color/card_light</item>
+        <item name="android:colorAccent">@color/teal_light</item>
+        <item name="android:textColorPrimary">@color/ink_light</item>
+        <item name="android:textColorSecondary">@color/muted_light</item>
+    </style>
+
+    <!-- Shown while the app starts, in the phone's own light or dark mode, until the chosen theme applies. -->
+    <style name="JupiterIQ.Launch" parent="@style/JupiterIQ">
+        <item name="android:windowBackground">@color/launch_bg</item>
+    </style>
 </resources>

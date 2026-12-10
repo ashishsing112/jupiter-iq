@@ -19,6 +19,9 @@ final class BackupManager {
     /** Tables a file must have to be taken as a Jupiter IQ backup. */
     static final Set<String> REQUIRED_TABLES = new HashSet<>(Arrays.asList("rides", "location_points", "fuel_records", "diagnostic_events"));
     private static final String SAFETY_COPY = "before-restore.db", SETTINGS_TABLE = "backup_settings";
+
+    /** The copy a restore keeps of the data it replaced; nothing reads it back, so Free up space may remove it. */
+    static File safetyCopy(Context context) { return new File(context.getFilesDir(), SAFETY_COPY); }
     /**
      * Settings a backup carries, by preferences file, so a new phone gets the status heartbeat and the rest without
      * setting them again. Monitoring itself is left out: it is turned on by hand once permissions are granted.

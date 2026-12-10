@@ -499,9 +499,15 @@ public final class RideMonitoringService extends Service implements LocationList
         capture.gatt(sessionId, kind, serviceUuid, characteristicUuid, descriptorUuid, properties, permissions);
     }
 
+    /**
+     * Every raw Bluetooth packet, stored as bytes and text. It made up about three quarters of the database by
+     * 10 Dec 2026 while duplicating the decoded frames in {@code telemetry}, so it is off unless research needs it.
+     */
+    static final String PREF_RAW_CAPTURE = "raw_capture_enabled";
+
     @Override public void onRawPacket(RawBlePacket packet) {
         // This handoff always happens before the compatibility decoder callback.
-        capture.packet(packet);
+        if (getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(PREF_RAW_CAPTURE, false)) capture.packet(packet);
     }
 
     private void clearScooterOff(String reason) {

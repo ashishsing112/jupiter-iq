@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.23.1-stop-and-exit` (installed 10 December 2026)\
-**Version code:** 50 (database schema 8)\
+**Built version:** `0.24.0-slim` (installed 10 December 2026)\
+**Version code:** 51 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — engine data from the scooter's own frames (v0.23.0, 10 December 2026)**
+## **Latest update — slimmer storage (v0.24.0, 10 December 2026)**
+
+About three quarters of the app's 170 MB was the raw Bluetooth research log, which duplicates the decoded frames, plus a 51 MB leftover from a restore; rides themselves were about 2 MB. The raw log is now off by default (switch in Bluetooth intelligence), and More → "Free up space" removes both after confirming. See [JUPITER-IQ-v0.24.0-CHANGELOG.md](JUPITER-IQ-v0.24.0-CHANGELOG.md).
+
+## **Engine data from the scooter's own frames (v0.23.0, 10 December 2026)**
 
 An audit against TVS Connect's Jupiter parsers found live fields we never decoded: engine RPM and throttle (`5A 10`), engine and intake temperature and battery voltage (`5A 18`), instant economy and idle start-stop count (`5A 19`), service reminder and engine fault code (`5A 11`). Riding shows RPM, throttle, km/l and engine health, ride details have an RPM and throttle chart for every past ride, and Home warns on fault or service codes. The odometer (3 bytes) and range (2 bytes) are now read whole; the odometer would otherwise have rolled over at 6,553.5 km. See [JUPITER-IQ-v0.23.0-CHANGELOG.md](JUPITER-IQ-v0.23.0-CHANGELOG.md).
 

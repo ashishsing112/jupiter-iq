@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.*;
 import java.io.File;
+import java.io.IOException;
+import java.util.Locale;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -28,6 +30,7 @@ public class MoreActivity extends Activity {
         root.addView(button("Back up data", this::beginBackup));
         root.addView(button("Restore backup", this::beginRestore));
         root.addView(button("Export all data (JSON)", this::beginExport));
+        root.addView(button("Free up space", this::freeUpSpace));
 
         root.addView(caption("RIDING"));
         root.addView(button("Fuel log and running cost", () -> startActivity(new Intent(this, FuelActivity.class))));
@@ -114,6 +117,49 @@ public class MoreActivity extends Activity {
                 .setMessage((riding ? "A ride is recording now; it will be saved as it is, ending here. " : "")
                         + "Rides won't be recorded until you open Jupiter IQ again, which turns monitoring back on.")
                 .setPositiveButton("Stop and exit", (d, w) -> { Monitoring.stop(this); finishAffinity(); })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    /**
+     * Shows what the app stores and offers to delete the two things rides don't need: the raw Bluetooth research log
+     * and a restore's leftover safety copy. On 10 Dec 2026 they were about 88 MB and 51 MB of about 170 MB; the rides
+     * themselves were about 2 MB. Refuses during a ride; pauses monitoring while the database is compacted.
+     */
+    private void freeUpSpace() {
+        RideDatabase db = new RideDatabase(this);
+        long packets; boolean riding;
+        try { packets = db.rawPacketCount(); List<RideRecord> rides = db.rideRecords(); riding = !rides.isEmpty() && rides.get(0).recording(); } finally { db.close(); }
+        File dbFile = getDatabasePath("jupiter_iq.db"), safety = BackupManager.safetyCopy(this);
+        double dbMb = dbFile.length() / 1048576.0, safetyMb = safety.exists() ? safety.length() / 1048576.0 : 0;
+        if (riding) { message("A ride is recording", "Free up space after the ride, so nothing is written while the database is compacted."); return; }
+        if (packets == 0 && safetyMb == 0) { message("Nothing to free", String.format(Locale.ROOT, "The app stores %.0f MB, all of it rides and scooter readings in use.", dbMb)); return; }
+        String body = String.format(Locale.ROOT, "Jupiter IQ stores %.0f MB.%n%n", dbMb + safetyMb)
+                + (packets > 0 ? String.format(Locale.ROOT, "• Raw Bluetooth research log: %,d packets. Rides, routes, charts and stats use the decoded scooter frames, which stay.%n", packets) : "")
+                + (safetyMb > 0 ? String.format(Locale.ROOT, "• Leftover copy from a restore: %.0f MB. Nothing uses it.%n", safetyMb) : "")
+                + "\nDeleting them can't be undone. Monitoring pauses for a moment while the database is compacted.";
+        new AlertDialog.Builder(this).setTitle("Free up space").setMessage(body)
+                .setPositiveButton("Delete them", (d, w) -> {
+                    boolean wasMonitoring = Monitoring.isOn(this);
+                    if (wasMonitoring) Monitoring.stop(this);
+                    Toast.makeText(this, "Freeing up space…", Toast.LENGTH_SHORT).show();
+                    new Thread(() -> {
+                        try {
+                            Thread.sleep(1_500); // let the service close its database first
+                            RideDatabase w2 = new RideDatabase(this);
+                            try { w2.clearRawPackets(); } finally { w2.close(); }
+                            if (safety.exists() && !safety.delete()) throw new IOException("could not delete " + safety.getName());
+                            double after = getDatabasePath("jupiter_iq.db").length() / 1048576.0;
+                            runOnUiThread(() -> {
+                                if (wasMonitoring) Monitoring.start(this);
+                                message("Space freed", String.format(Locale.ROOT, "Jupiter IQ now stores %.0f MB (was %.0f MB).", after, dbMb + safetyMb));
+                                updateLabels();
+                            });
+                        } catch (Exception e) {
+                            runOnUiThread(() -> { if (wasMonitoring) Monitoring.start(this); message("Couldn't free up space", String.valueOf(e.getMessage())); });
+                        }
+                    }, "JupiterFreeSpace").start();
+                })
+                .setNeutralButton("Back up first", (d, w) -> beginBackup())
                 .setNegativeButton("Cancel", null).show();
     }
 

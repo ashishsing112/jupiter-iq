@@ -411,6 +411,22 @@ public final class RideDatabase extends SQLiteOpenHelper {
         }
     }
 
+    /** Rows in the raw Bluetooth research log. */
+    public synchronized long rawPacketCount() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM ble_raw_packets", null)) { return c.moveToFirst() ? c.getLong(0) : 0; }
+    }
+
+    /**
+     * Empties the raw Bluetooth research log and compacts the file. Rides, routes, charts and statistics read the
+     * decoded frames in {@code telemetry}, so nothing they show is lost. Monitoring must be off so nothing else writes.
+     */
+    public synchronized void clearRawPackets() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("ble_raw_packets", null, null);
+        db.delete("ble_frame_statistics", null, null);
+        db.execSQL("VACUUM");
+    }
+
     public synchronized List<String> odometerSummaries() {
         ArrayList<String> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT o.start_ms,o.start_km,o.end_km,o.distance_km,COALESCE((SELECT SUM(r.distance_m)/1000.0 FROM rides r WHERE r.start_ms>=o.start_ms AND r.start_ms<=o.end_ms),0) FROM odometer_checks o WHERE o.end_ms IS NOT NULL ORDER BY o.id DESC", null)) {

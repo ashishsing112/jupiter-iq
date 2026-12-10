@@ -1,4 +1,4 @@
-# Jupiter IQ v0.24.0 Slim
+# Jupiter IQ v0.24.0 Slim (and v0.24.1)
 
 Build date: 10 December 2026  
 Package: `com.jupiteriq.app`  
@@ -33,3 +33,17 @@ The rider chose to slim down on the phone rather than move storage to the cloud.
 - 105/105 JVM tests pass. Lint: 0 errors, 37 warnings.
 - Installed by USB on 10 December 2026. Laptop backups of everything Free up space removes: `outputs/backups/jupiter-iq-20261210-120741.db`, the full database with the raw log, and `before-restore-20261203-from-phone.db`, the leftover copy, intact with 16 rides.
 - The dialog on the phone read: "Jupiter IQ stores 169 MB … 265,829 packets … Leftover copy from a restore: 50 MB".
+
+## Result on the phone (10 December 2026)
+
+After the rider confirmed, Free up space took the database from 118 MB to 29 MB and removed the 51 MB leftover copy: from 169 MB down to about 30 MB. The phone copy afterwards passed `quick_check`, with all 32 rides, 229,126 decoded frames and 0 raw packets.
+
+## v0.24.1: monitoring resumes after Free up space
+
+Version code 52. Monitoring stopped at 13:35 for the cleanup and was still off 90 minutes later. The restart ran only from the More screen's callback once compaction ended, and Home turns monitoring on only on a fresh launch, so nothing else brought it back.
+
+- Free up space now records that it paused monitoring (`monitoring_resume_pending`) before stopping it.
+- When the cleanup ends, monitoring restarts from the application context, whether or not More is still open; the result dialog is skipped if the screen has closed.
+- If Android refuses the start because the rider has left the app, Home restarts monitoring the next time it is shown.
+
+Verified: 105/105 tests, lint 0 errors (38 warnings), installed by USB, monitoring running in the foreground afterwards.

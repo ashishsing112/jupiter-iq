@@ -5,8 +5,8 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.24.0-slim` (installed 10 December 2026)\
-**Version code:** 51 (database schema 8)\
+**Built version:** `0.24.1-slim` (installed 10 December 2026)\
+**Version code:** 52 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
@@ -14,7 +14,7 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 
 ## **Latest update — slimmer storage (v0.24.0, 10 December 2026)**
 
-About three quarters of the app's 170 MB was the raw Bluetooth research log, which duplicates the decoded frames, plus a 51 MB leftover from a restore; rides themselves were about 2 MB. The raw log is now off by default (switch in Bluetooth intelligence), and More → "Free up space" removes both after confirming. See [JUPITER-IQ-v0.24.0-CHANGELOG.md](JUPITER-IQ-v0.24.0-CHANGELOG.md).
+About three quarters of the app's 170 MB was the raw Bluetooth research log, which duplicates the decoded frames, plus a 51 MB leftover from a restore; rides themselves were about 2 MB. The raw log is now off by default (switch in Bluetooth intelligence), and More → "Free up space" removes both after confirming. On the phone that took 169 MB down to about 30 MB. v0.24.1 makes monitoring resume reliably afterwards. See [JUPITER-IQ-v0.24.0-CHANGELOG.md](JUPITER-IQ-v0.24.0-CHANGELOG.md).
 
 ## **Engine data from the scooter's own frames (v0.23.0, 10 December 2026)**
 

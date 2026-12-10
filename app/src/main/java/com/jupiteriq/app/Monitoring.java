@@ -47,6 +47,23 @@ final class Monitoring {
         prefs(c).edit().putBoolean("monitoring", true).apply();
     }
 
+    /**
+     * Set while Free up space has monitoring paused. Monitoring resumes when the cleanup ends or, if Android refuses
+     * to start it then because the rider has left the app, the next time Home is shown. On 10 Dec 2026 the restart
+     * was lost and monitoring stayed off for 90 minutes.
+     */
+    static final String PREF_RESUME_PENDING = "monitoring_resume_pending";
+
+    static void pauseForMaintenance(Context c) { prefs(c).edit().putBoolean(PREF_RESUME_PENDING, true).apply(); stop(c); }
+
+    /** Restarts monitoring paused by {@link #pauseForMaintenance}; true if it is running again. */
+    static boolean resumeAfterMaintenance(Context c) {
+        if (!prefs(c).getBoolean(PREF_RESUME_PENDING, false) || !hasPermissions(c)) return false;
+        try { start(c); } catch (RuntimeException backgroundStartRefused) { return false; }
+        prefs(c).edit().remove(PREF_RESUME_PENDING).apply();
+        return true;
+    }
+
     static void stop(Context c) {
         prefs(c).edit().putBoolean("monitoring", false).apply();
         c.startService(new Intent(c, RideMonitoringService.class).setAction(RideMonitoringService.ACTION_STOP));

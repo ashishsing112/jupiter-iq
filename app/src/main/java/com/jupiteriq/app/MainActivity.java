@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
         super.onStart();
         IntentFilter filter = new IntentFilter(RideMonitoringService.ACTION_STATE);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(stateReceiver, filter, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(stateReceiver, filter);
+        Monitoring.resumeAfterMaintenance(this);
         if (isMonitoring() && Monitoring.hasPermissions(this)) startForegroundService(new Intent(this, RideMonitoringService.class).setAction(RideMonitoringService.ACTION_START));
         loadRides(); updateChip(); updateWarnings();
         showRiding(latestRide != null && latestRide.recording());

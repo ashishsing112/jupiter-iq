@@ -139,8 +139,8 @@ public class MoreActivity extends Activity {
                 + "\nDeleting them can't be undone. Monitoring pauses for a moment while the database is compacted.";
         new AlertDialog.Builder(this).setTitle("Free up space").setMessage(body)
                 .setPositiveButton("Delete them", (d, w) -> {
-                    boolean wasMonitoring = Monitoring.isOn(this);
-                    if (wasMonitoring) Monitoring.stop(this);
+                    if (Monitoring.isOn(this)) Monitoring.pauseForMaintenance(this);
+                    Context app = getApplicationContext();
                     Toast.makeText(this, "Freeing up space…", Toast.LENGTH_SHORT).show();
                     new Thread(() -> {
                         try {
@@ -150,12 +150,16 @@ public class MoreActivity extends Activity {
                             if (safety.exists() && !safety.delete()) throw new IOException("could not delete " + safety.getName());
                             double after = getDatabasePath("jupiter_iq.db").length() / 1048576.0;
                             runOnUiThread(() -> {
-                                if (wasMonitoring) Monitoring.start(this);
+                                Monitoring.resumeAfterMaintenance(app);
+                                if (isFinishing() || isDestroyed()) return;
                                 message("Space freed", String.format(Locale.ROOT, "Jupiter IQ now stores %.0f MB (was %.0f MB).", after, dbMb + safetyMb));
                                 updateLabels();
                             });
                         } catch (Exception e) {
-                            runOnUiThread(() -> { if (wasMonitoring) Monitoring.start(this); message("Couldn't free up space", String.valueOf(e.getMessage())); });
+                            runOnUiThread(() -> {
+                                Monitoring.resumeAfterMaintenance(app);
+                                if (!isFinishing() && !isDestroyed()) message("Couldn't free up space", String.valueOf(e.getMessage()));
+                            });
                         }
                     }, "JupiterFreeSpace").start();
                 })

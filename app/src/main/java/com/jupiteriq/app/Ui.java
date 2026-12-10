@@ -90,14 +90,16 @@ final class Ui {
     static final String EXTRA_FROM_TAB = "from_tab";
 
     /**
-     * Home, Rides, Stats, Navigate, More. Screens change with a cut, and the highlight slides along the bar from the tab
-     * the rider left to the one they picked, in that direction. Home is the bottom of the back stack, so moving between
+     * Home, Rides, Stats, Navigate, More, as icons (a scooter for Rides), with the selected tab's word beside its icon.
+     * Screens change with a cut, and the highlight slides along the bar from the tab the rider left to the one they
+     * picked, in that direction. Home is the bottom of the back stack, so moving between
      * the other four replaces the screen instead of piling them up.
      */
     @SuppressWarnings("deprecation")
     static Segmented navBar(android.app.Activity a, int active) {
         Class<?>[] targets = {MainActivity.class, HistoryActivity.class, StatsActivity.class, NavigateActivity.class, MoreActivity.class};
-        Segmented bar = new Segmented(a, new String[]{"Home", "Rides", "Stats", "Navigate", "More"}, active, CARD, 48, index -> {
+        int[] icons = {R.drawable.ic_tab_home, R.drawable.ic_tab_rides, R.drawable.ic_tab_stats, R.drawable.ic_tab_navigate, R.drawable.ic_tab_more};
+        Segmented bar = new Segmented(a, new String[]{"Home", "Rides", "Stats", "Navigate", "More"}, icons, active, CARD, 48, index -> {
             android.content.Intent go = new android.content.Intent(a, targets[index]).putExtra(EXTRA_FROM_TAB, active);
             if (index == 0) go.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
             a.startActivity(go);

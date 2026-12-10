@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.29.1-aligned` (installed 10 December 2026)\
-**Version code:** 59 (database schema 8)\
+**Built version:** `0.30.0-tab-icons` (installed 10 December 2026)\
+**Version code:** 60 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — light theme (v0.29.0, 10 December 2026)**
+## **Latest update — tab icons (v0.30.0, 10 December 2026)**
+
+The tab bar shows icons: house, scooter (Rides), bar chart, arrow and dots. The selected tab is wider and shows its word. The icons are Material Symbols vector drawables (Apache 2.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [JUPITER-IQ-v0.30.0-CHANGELOG.md](JUPITER-IQ-v0.30.0-CHANGELOG.md).
+
+## **Light theme (v0.29.0, 10 December 2026)**
 
 Settings → Appearance offers System, Light or Dark. System, the default, follows the phone. Every screen extends `ThemedActivity`, which applies `Ui`'s light or dark palette before building, and rebuilds when the choice changes. Light mode uses plain OpenStreetMap tiles. v0.29.1 gives the streak card two clean lines and puts Stats' totals in Home's divided figure row. See [JUPITER-IQ-v0.29.0-CHANGELOG.md](JUPITER-IQ-v0.29.0-CHANGELOG.md).
 

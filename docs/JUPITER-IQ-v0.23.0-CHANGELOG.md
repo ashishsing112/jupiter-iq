@@ -59,3 +59,7 @@ Always zero on this Jupiter: engine load, manifold and barometric pressure, inje
   - the 9 Dec 18:26 ride's details show the Engine chart, peak 5,674 RPM, with RPM at 0 during two stops;
   - ride details now stop at the status bar.
 - **Not yet seen:** the Riding screen's engine row (needs a ride), and the fault and service warnings (both 0).
+
+## v0.23.1: Stop monitoring and exit (version code 50)
+
+The rider asked where the exit is. Leaving the screen keeps monitoring running by design, and Force stop loses rides. **More → Exit → "Stop monitoring and exit"** (amber) now asks to confirm, saying when a ride is recording that it will be saved as it is. It then stops monitoring (the notification goes) and closes every screen (`finishAffinity`). Opening the app again turns monitoring back on, as always. Installed by USB on 10 December 2026 (backup `-110858.db`) and tried on the phone through the UI: afterwards the monitoring preference was off, the service was gone, no Jupiter IQ screen was open and the launcher was in front. Reopening the app turned monitoring back on.

@@ -8,6 +8,7 @@ import android.provider.Settings;
 import android.widget.*;
 import java.io.File;
 import java.time.ZoneId;
+import java.util.List;
 
 /** Everything off the dashboard: your data, riding settings, and the scooter research tools. */
 public class MoreActivity extends Activity {
@@ -41,6 +42,10 @@ public class MoreActivity extends Activity {
         root.addView(button("Choose scooter", () -> startActivity(new Intent(this, ScooterPickerActivity.class))));
         root.addView(button("Bluetooth intelligence and status heartbeat", () -> startActivity(new Intent(this, BluetoothIntelligenceActivity.class))));
         root.addView(button("Trip A distance check", () -> startActivity(new Intent(this, OdometerActivity.class))));
+
+        Button exit = button("Stop monitoring and exit", this::stopAndExit);
+        exit.setTextColor(Ui.AMBER);
+        root.addView(caption("EXIT")); root.addView(exit);
 
         root.addView(caption("ABOUT"));
         root.addView(Ui.text(this, "Monitoring turns on whenever Jupiter IQ opens: rides start by themselves when the scooter switches on, and GPS sleeps while it is off. "
@@ -94,6 +99,21 @@ public class MoreActivity extends Activity {
                     message("Scooter is free for TVS Connect", "Open TVS Connect now; it can connect within a few seconds. Jupiter IQ keeps recording rides by GPS "
                             + "and takes the scooter back at " + RideHistory.clock(Monitoring.pausedUntil(this), zone) + ". No need to force-stop Jupiter IQ.");
                 })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    /**
+     * One tap to shut Jupiter IQ down cleanly: monitoring stops, the notification goes, and every screen closes. The
+     * clean alternative to Force stop, which kills monitoring mid-ride. Opening the app again turns monitoring back on.
+     */
+    private void stopAndExit() {
+        RideDatabase db = new RideDatabase(this);
+        boolean riding;
+        try { List<RideRecord> rides = db.rideRecords(); riding = !rides.isEmpty() && rides.get(0).recording(); } finally { db.close(); }
+        new AlertDialog.Builder(this).setTitle("Stop monitoring and exit?")
+                .setMessage((riding ? "A ride is recording now; it will be saved as it is, ending here. " : "")
+                        + "Rides won't be recorded until you open Jupiter IQ again, which turns monitoring back on.")
+                .setPositiveButton("Stop and exit", (d, w) -> { Monitoring.stop(this); finishAffinity(); })
                 .setNegativeButton("Cancel", null).show();
     }
 

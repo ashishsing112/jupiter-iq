@@ -33,6 +33,6 @@ Routes were drawn on a blank background. The rider wanted them on a real map tha
 ## Verification
 
 - Installed by USB on 10 December 2026 (backup `outputs/backups/jupiter-iq-20261210-103245.db`).
-- Checked from screenshots: on Ride saved for the rides of 9 December at 18:26 and 09:57, the routes lie on the mapped roads (NH148A, Chhattarpur), with the tiles darkened and the credit showing.
+- Checked from screenshots: on Ride saved for the rides of 9 December at 18:26 and 09:57, the routes lie on the mapped roads, with the tiles darkened and the credit showing.
 - Tapping the 09:57 bar on Ride saved opened that ride (v0.21.0).
 - **Not checked:** the ride-details map while zooming, and maps offline with the cache.

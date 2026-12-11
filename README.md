@@ -17,7 +17,7 @@ It combines native vehicle telemetry with Android location services, and keeps e
 
 ## Screenshots
 
-Real screenshots from the phone on 11 December 2026. Status bars are cropped, and nothing that shows routes or places is included.
+Real screenshots from the phone on 11 December 2026. Status bars and times of day are removed, and nothing that shows routes or places is included.
 
 | Home (light) | Home (dark) | Stats |
 |---|---|---|
@@ -29,7 +29,7 @@ Real screenshots from the phone on 11 December 2026. Status bars are cropped, an
 
 | Navigate | More | Bluetooth intelligence |
 |---|---|---|
-| ![Navigate: Google Maps directions with turn arrows on the scooter](docs/assets/screenshots/navigate.png) | ![More: fuel log, sharing with TVS Connect, your data, settings, advanced and exit](docs/assets/screenshots/more.png) | ![Bluetooth intelligence: status heartbeat, phone status, raw packet log and connection sessions](docs/assets/screenshots/bluetooth-intelligence.png) |
+| ![Navigate: Google Maps directions with turn arrows on the scooter](docs/assets/screenshots/navigate.png) | ![More: fuel log, sharing with TVS Connect, your data, settings, advanced and exit](docs/assets/screenshots/more.png) | ![Bluetooth intelligence: status heartbeat, phone status, raw packet log, sessions and frame families](docs/assets/screenshots/bluetooth-intelligence.png) |
 
 [Stats in dark mode](docs/assets/screenshots/stats-dark.png). A photo of turn arrows on the physical cluster is still to come.
 
@@ -216,7 +216,7 @@ Automatic field discovery and versioned re-decoding are ideas, not features.
 
 ## Real-world validation
 
-Measured from the phone's database on 11 December 2026: a Samsung Galaxy S25 Ultra (Android SDK 37) and one TVS Jupiter 125 SmartXonnect, 27 November to 11 December 2026.
+Measured from the phone's database on 11 December 2026: one Android phone and one TVS Jupiter 125 SmartXonnect, 27 November to 11 December 2026.
 
 | Measure | Result |
 |---|---|

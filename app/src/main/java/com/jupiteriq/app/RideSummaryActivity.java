@@ -15,6 +15,10 @@ import java.util.*;
  */
 public class RideSummaryActivity extends ThemedActivity {
     static final String EXTRA_RIDE_ID = "ride_id";
+    /** Set when the screen is rebuilt after the rider changed the mark, so it can offer to undo it. */
+    private static final String EXTRA_JUST_MARKED = "just_marked";
+    private static final int MARKED = 1, UNMARKED = 2;
+    private static final long UNDO_SHOW_MS = 8_000L;
     /** A ride that ended this recently is announced as just saved. */
     private static final long JUST_SAVED_MS = 15 * 60_000L;
 
@@ -94,6 +98,11 @@ public class RideSummaryActivity extends ThemedActivity {
                 .putExtra(Intent.EXTRA_TEXT, shareText(r, day)), "Share ride")));
         TextView done = pill("Done", Ui.CARD, Ui.INK); done.setOnClickListener(v -> finish());
         buttons.addView(share, Ui.share(this, true)); buttons.addView(done, Ui.share(this, false));
+        int justMarked = getIntent().getIntExtra(EXTRA_JUST_MARKED, 0);
+        if (justMarked != 0) {
+            getIntent().removeExtra(EXTRA_JUST_MARKED);
+            screen.addView(undoBar(r.id, justMarked == MARKED), Ui.below(this, 12));
+        }
         screen.addView(buttons, new LinearLayout.LayoutParams(-1, Ui.dp(this, 54)) {{ topMargin = Ui.dp(RideSummaryActivity.this, 12); }});
         setContentView(screen);
 
@@ -106,19 +115,44 @@ public class RideSummaryActivity extends ThemedActivity {
 
     /**
      * Without the scooter a walk can still look like a ride to GPS (two did on 11 Dec 2026), so the rider can mark any
-     * ride as not a ride: it stays in the Rides list, greyed, and leaves totals, stats and streaks. Marking it back
-     * undoes it. Stored as {@code rides.walk}, the name it had in v0.31.0.
+     * ride as not a ride: it stays in the Rides list, greyed, and leaves totals, stats and streaks. A tap by mistake is
+     * undone from the bar that appears straight after, or later with "Count it as a ride". Stored as
+     * {@code rides.walk}, the name it had in v0.31.0.
      */
     private View walkToggle(RideRecord r) {
-        TextView t = Ui.label(this, r.walk ? "Marked as not a ride, so it's left out of totals, stats and streaks. Count it as a ride" : "Mark as not a ride", 14, r.walk ? Ui.MUTED : Ui.TEAL);
-        t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
-        t.setOnClickListener(v -> {
-            RideDatabase db = new RideDatabase(this);
-            try { db.setWalk(r.id, !r.walk); } finally { db.close(); }
-            Toast.makeText(this, r.walk ? "Counted as a ride again" : "Marked as not a ride", Toast.LENGTH_SHORT).show();
-            recreate();
-        });
-        return t;
+        LinearLayout box = Ui.column(this); box.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        if (r.walk) {
+            box.addView(Ui.label(this, "Marked as not a ride, so it's left out of totals, stats and streaks.", 14, Ui.MUTED));
+            TextView back = Ui.label(this, "Count it as a ride", 14, Ui.TEAL); back.setPadding(0, Ui.dp(this, 6), 0, 0);
+            back.setOnClickListener(v -> setNotARide(r.id, false));
+            box.addView(back);
+        } else {
+            TextView mark = Ui.label(this, "Mark as not a ride", 14, Ui.TEAL);
+            mark.setOnClickListener(v -> setNotARide(r.id, true));
+            box.addView(mark);
+        }
+        return box;
+    }
+
+    /** Changes the mark, then rebuilds the screen with an Undo bar for the change just made. */
+    private void setNotARide(long rideId, boolean notARide) {
+        RideDatabase db = new RideDatabase(this);
+        try { db.setWalk(rideId, notARide); } finally { db.close(); }
+        getIntent().putExtra(EXTRA_JUST_MARKED, notARide ? MARKED : UNMARKED);
+        recreate();
+    }
+
+    /** "Marked as not a ride · Undo" just above the buttons, gone after a few seconds. Undo puts the mark back as it was. */
+    private View undoBar(long rideId, boolean nowNotARide) {
+        LinearLayout bar = Ui.box(Ui.row(this), Ui.CARD_HI, 18, 0); bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 18), Ui.dp(this, 4), Ui.dp(this, 6), Ui.dp(this, 4));
+        bar.addView(Ui.label(this, nowNotARide ? "Marked as not a ride" : "Counted as a ride again", 14, Ui.INK), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView undo = Ui.label(this, "Undo", 15, Ui.TEAL); undo.setTypeface(Ui.NUMBERS);
+        undo.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
+        undo.setOnClickListener(v -> setNotARide(rideId, !nowNotARide));
+        bar.addView(undo);
+        bar.postDelayed(() -> bar.animate().alpha(0f).setDuration(300).withEndAction(() -> bar.setVisibility(View.GONE)), UNDO_SHOW_MS);
+        return bar;
     }
 
     private View dayCard(List<RideRecord> sameDay, RideRecord r, long now, ZoneId zone) {

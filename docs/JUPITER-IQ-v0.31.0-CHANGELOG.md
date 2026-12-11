@@ -1,4 +1,4 @@
-# Jupiter IQ v0.31.0 Mark as walk (and v0.31.1 Not a ride)
+# Jupiter IQ v0.31.0 Mark as walk (and v0.31.1 Not a ride, v0.31.2 Undo)
 
 Build date: 11 December 2026  
 Package: `com.jupiteriq.app`  
@@ -40,3 +40,12 @@ Version code 63. The rider preferred "Not a ride", since a ride left out of tota
 | Rides list | Walk: not counted in totals | Not a ride: not counted in totals |
 
 The database column stays `rides.walk`, so there's no schema change and the two marked rides keep their mark. Checked on the phone: both list rows, the marked ride's badge and line, and the link on an ordinary ride. 122/122 tests, lint 0 errors.
+
+## v0.31.2: Undo
+
+Version code 64. The rider asked what happens if someone marks a ride by mistake.
+
+- **Undo bar:** straight after "Mark as not a ride" (or "Count it as a ride"), a bar above Share and Done reads "Marked as not a ride · **Undo**" (or "Counted as a ride again · **Undo**"). Undo puts the mark back as it was. The bar fades after 8 seconds. It replaces the short toast.
+- **Later:** a marked ride's screen now shows its explanation and a separate teal **Count it as a ride** link, instead of burying the link at the end of a grey sentence.
+
+Checked on the phone with the 10:11 ride: marked it, the bar appeared, Undo turned it back into a ride, and the bar faded. Rides still lists only the two rides that are really marked. 122/122 tests, lint 0 errors.

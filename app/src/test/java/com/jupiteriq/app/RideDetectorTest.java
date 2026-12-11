@@ -16,6 +16,39 @@ public class RideDetectorTest {
         assertTrue(detector.isRiding()); assertEquals(1, events.starts); assertEquals(RideDetector.State.RIDING, detector.getState());
     }
 
+    @Test public void walkingWithoutTheScooterIsNotARide() {
+        // Ride 39, 11 Dec 2026: a walk whose GPS read up to 13.4 km/h on four fixes in a row.
+        Events events = new Events(); RideDetector detector = new RideDetector(events);
+        float[] kmh = {11.1f, 9.6f, 6.7f, 6.7f, 8.8f, 2.1f, 1.8f, 13.4f, 13.1f, 13.0f, 13.0f, 2.5f, 4.5f, 5.7f, 13.1f, 11.4f, 11.1f};
+        for (int i = 0; i < kmh.length; i++) detector.sample(i * 1_000L, i * 1_000L, kmh[i] / 3.6f, false);
+        assertFalse(detector.isRiding()); assertEquals(0, events.starts); assertEquals(RideDetector.State.IDLE, detector.getState());
+    }
+
+    @Test public void withoutTheScooterTwoFixesAtFifteenStartARide() {
+        Events events = new Events(); RideDetector detector = new RideDetector(events);
+        detector.sample(0, 0, 16f / 3.6f, false);
+        assertFalse(detector.isRiding());
+        detector.sample(1_000, 1_000, 14f / 3.6f, false);
+        detector.sample(2_000, 2_000, 16f / 3.6f, false);
+        assertFalse("a dip below 15 starts the count again", detector.isRiding());
+        detector.sample(3_000, 3_000, 18f / 3.6f, false);
+        assertTrue(detector.isRiding()); assertEquals(1, events.starts);
+    }
+
+    @Test public void onceRidingWithoutTheScooterSlowTrafficStillCountsAsMoving() {
+        Events events = new Events(); RideDetector detector = new RideDetector(events);
+        detector.sample(0, 0, 20f / 3.6f, false); detector.sample(1_000, 1_000, 20f / 3.6f, false);
+        detector.sample(2_000, 2_000, 6f / 3.6f, false);
+        assertEquals(RideDetector.State.RIDING, detector.getState());
+        assertEquals(2_000, detector.getLastMovementWallMs());
+    }
+
+    @Test public void withTheScooterConnectedWalkingPaceStillStartsARide() {
+        Events events = new Events(); RideDetector detector = new RideDetector(events);
+        detector.sample(0, 0, 6f / 3.6f, true); detector.sample(1_000, 1_000, 6f / 3.6f, true);
+        assertTrue(detector.isRiding());
+    }
+
     @Test public void trafficStopDoesNotPrematurelyEndRide() {
         Events events = new Events(); RideDetector detector = new RideDetector(events);
         detector.sample(1_000, 1_000, 2f); detector.sample(3_000, 3_000, 2f);

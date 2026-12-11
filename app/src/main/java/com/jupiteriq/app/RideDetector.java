@@ -6,6 +6,12 @@ public final class RideDetector {
     public interface Listener { void onRideStart(long timestamp); void onRideStop(long timestamp, String reason); }
 
     static final float START_SPEED_MPS = 1.4f;
+    /**
+     * With the scooter not connected only GPS says the phone is moving, and walking reads the same 5 km/h as pulling
+     * away: on 11 Dec 2026 two walks became rides, one with GPS showing 13 km/h at 19–42 m accuracy. So without the
+     * scooter a ride starts only at 15 km/h. Every recorded ride over 500 m passed that on two fixes in a row.
+     */
+    static final float GPS_ONLY_START_SPEED_MPS = 15f / 3.6f;
     static final float STATIONARY_SPEED_MPS = 0.8f;
     static final long STATIONARY_STOP_MS = 180_000L;
 
@@ -18,8 +24,16 @@ public final class RideDetector {
 
     public RideDetector(Listener listener) { this.listener = listener; }
 
-    public void sample(long wallMs, long elapsedMs, float speedMps) {
-        if (speedMps >= START_SPEED_MPS) {
+    /** A speed while the scooter is connected, so walking pace is enough to start a ride. */
+    public void sample(long wallMs, long elapsedMs, float speedMps) { sample(wallMs, elapsedMs, speedMps, true); }
+
+    /**
+     * A speed from the speedometer or GPS. Without the scooter connected a ride needs {@link #GPS_ONLY_START_SPEED_MPS}
+     * to start; once riding, walking pace still counts as moving, so a ride doesn't end in slow traffic.
+     */
+    public void sample(long wallMs, long elapsedMs, float speedMps, boolean scooterConnected) {
+        float moving = riding || scooterConnected ? START_SPEED_MPS : GPS_ONLY_START_SPEED_MPS;
+        if (speedMps >= moving) {
             lastMovementWallMs = wallMs;
             lastMovementElapsedMs = elapsedMs;
             movingSamples++;

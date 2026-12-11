@@ -296,7 +296,7 @@ public final class RideMonitoringService extends Service implements LocationList
             if (rideId != null && bleSeenDuringRide && !bleConnected) scheduleBleStationaryStop(BLE_STATIONARY_STOP_MS);
         }
         // While the speedometer is live it drives detection from handleNative, fix or no fix.
-        if (!rideSpeedFromScooter) detector.sample(now, elapsed, rideSpeed);
+        if (!rideSpeedFromScooter) detector.sample(now, elapsed, rideSpeed, bleConnected);
         if (networkFallback) db.addDiagnostic(rideId, "LOCATION_FALLBACK", "network speed used accuracy_m=" + location.getAccuracy());
 
         if (rideId != null) recordRideLocation(location, now, rideSpeed);

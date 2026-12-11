@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.30.0-tab-icons` (installed 10 December 2026)\
-**Version code:** 60 (database schema 8)\
+**Built version:** `0.30.1-no-walks` (installed 10 December 2026)\
+**Version code:** 61 (database schema 8)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — tab icons (v0.30.0, 10 December 2026)**
+## **Latest update — walks no longer become rides (v0.30.1, 11 December 2026)**
+
+Without the scooter connected, a ride starts only when GPS reads 15 km/h on two fixes in a row. With the scooter connected, 5 km/h still starts one. Two walks on 11 December (rides 37 and 39) prompted it. See [JUPITER-IQ-v0.30.1-CHANGELOG.md](JUPITER-IQ-v0.30.1-CHANGELOG.md).
+
+## **Tab icons (v0.30.0, 10 December 2026)**
 
 The tab bar shows icons: house, scooter (Rides), bar chart, arrow and dots. The selected tab is wider and shows its word. The icons are Material Symbols vector drawables (Apache 2.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [JUPITER-IQ-v0.30.0-CHANGELOG.md](JUPITER-IQ-v0.30.0-CHANGELOG.md).
 

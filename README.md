@@ -15,6 +15,24 @@ It combines native vehicle telemetry with Android location services, and keeps e
 
 > **Status:** alpha, v0.31.2, in personal real-world testing on one scooter since 27 November 2026. Ride recording, scooter telemetry and turn arrows on the cluster all work on the road. See [Real-world validation](#real-world-validation) and [Known limitations](#known-limitations).
 
+## Screenshots
+
+Real screenshots from the phone on 11 December 2026. Status bars are cropped, and nothing that shows routes or places is included.
+
+| Home (light) | Home (dark) | Stats |
+|---|---|---|
+| ![Home in light mode: this week's distance, rides, riding time and fuel cost, riding streak and last seven days](docs/assets/screenshots/home-light.png) | ![Home in dark mode](docs/assets/screenshots/home-dark.png) | ![Stats: week totals and headline cards for time stopped, best economy and warm-up](docs/assets/screenshots/stats-light.png) |
+
+| Detailed stats | Ride charts | Fuel |
+|---|---|---|
+| ![Detailed stats: time at each speed, fuel economy by speed and engine warm-up](docs/assets/screenshots/detailed-stats.png) | ![A ride's speed, engine RPM and throttle, and engine temperature charts](docs/assets/screenshots/ride-charts.png) | ![Fuel: mileage full tank to full tank, cost per km and the scooter's own reading](docs/assets/screenshots/fuel.png) |
+
+| Navigate | More | Bluetooth intelligence |
+|---|---|---|
+| ![Navigate: Google Maps directions with turn arrows on the scooter](docs/assets/screenshots/navigate.png) | ![More: fuel log, sharing with TVS Connect, your data, settings, advanced and exit](docs/assets/screenshots/more.png) | ![Bluetooth intelligence: status heartbeat, phone status, raw packet log and connection sessions](docs/assets/screenshots/bluetooth-intelligence.png) |
+
+[Stats in dark mode](docs/assets/screenshots/stats-dark.png). A photo of turn arrows on the physical cluster is still to come.
+
 ## Why Jupiter IQ?
 
 Jupiter IQ exists to give the rider control over their own vehicle data, and a fuller riding record than a companion app that needs an account and a phone held open. Its aims:
@@ -355,7 +373,7 @@ The copy is kept at `outputs/phone/jupiter-iq-latest.db`. Backups can be read di
 
 ```
 app/              Android app module (Java, no runtime libraries)
-docs/             Project context, protocol notes, changelogs, ride notes, third-party notices
+docs/             Project context, protocol notes, changelogs, ride notes, third-party notices, screenshots
 scripts/          install.sh: back up the phone database and install the debug build
 tools/            ride_data_server.py: MCP server and local API over the phone's ride data
                   btsnoop_nav.py: decodes the official app's navigation frames from a Bluetooth snoop log

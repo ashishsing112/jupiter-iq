@@ -41,8 +41,8 @@ public class RideSummaryActivity extends ThemedActivity {
         int day = RidingStats.streakOn(rides, r.startMs, zone);
         boolean justSaved = !r.recording() && now - r.endMs < JUST_SAVED_MS;
         LinearLayout head = Ui.row(this); head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView badge = Ui.label(this, (justSaved ? "Ride saved" : r.recording() ? "Recording" : "Ride") + (day > 0 ? " · day " + day : ""), 13, Ui.ON_CORAL);
-        badge.setTypeface(Ui.NUMBERS); Ui.box(badge, Ui.CORAL, 999, 0); badge.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+        TextView badge = Ui.label(this, r.walk ? "Walk" : (justSaved ? "Ride saved" : r.recording() ? "Recording" : "Ride") + (day > 0 ? " · day " + day : ""), 13, r.walk ? Ui.INK : Ui.ON_CORAL);
+        badge.setTypeface(Ui.NUMBERS); Ui.box(badge, r.walk ? Ui.CARD_HI : Ui.CORAL, 999, 0); badge.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
         head.addView(badge);
         head.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
         head.addView(Ui.label(this, RideHistory.dayLabel(r.startMs, now, zone) + " " + RideHistory.clock(r.startMs, zone), 14, Ui.MUTED));
@@ -66,7 +66,7 @@ public class RideSummaryActivity extends ThemedActivity {
         LinearLayout tiles = Ui.row(this);
         tiles.addView(Ui.tile(this, "Top km/h", String.format(Locale.ROOT, "%.1f", r.maxSpeedKmh), Ui.CARD, Ui.CORAL, Ui.MUTED), Ui.share(this, true));
         tiles.addView(Ui.tile(this, "Avg km/h", average == null ? "–" : String.format(Locale.ROOT, "%.1f", average), Ui.CARD, Ui.INK, Ui.MUTED), Ui.share(this, false));
-        tiles.addView(Ui.tile(this, "Fuel", perKm == null ? "–" : String.format(Locale.ROOT, "≈ ₹%.0f", r.distanceKm() * perKm), Ui.LIME, Ui.ON_LIME, Ui.ON_LIME), Ui.share(this, false));
+        tiles.addView(Ui.tile(this, "Fuel", perKm == null || r.walk ? "–" : String.format(Locale.ROOT, "≈ ₹%.0f", r.distanceKm() * perKm), Ui.LIME, Ui.ON_LIME, Ui.ON_LIME), Ui.share(this, false));
         content.addView(tiles, Ui.below(this, 16));
 
         Double passed = RidingStats.milestonePassed(r.odometerStartKm, r.odometerEndKm);
@@ -83,6 +83,7 @@ public class RideSummaryActivity extends ThemedActivity {
         details.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 4));
         details.setOnClickListener(v -> startActivity(new Intent(this, RideDetailActivity.class).putExtra(RideDetailActivity.EXTRA_RIDE_ID, r.id)));
         content.addView(details);
+        if (!r.recording()) content.addView(walkToggle(r));
 
         ScrollView scroll = new ScrollView(this); scroll.setVerticalScrollBarEnabled(false); scroll.addView(content);
         screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -101,6 +102,22 @@ public class RideSummaryActivity extends ThemedActivity {
         roll.setInterpolator(new android.view.animation.DecelerateInterpolator());
         roll.addUpdateListener(a -> big.setText(String.format(Locale.ROOT, headline, (float) a.getAnimatedValue())));
         roll.start();
+    }
+
+    /**
+     * Without the scooter a walk can still look like a ride to GPS (two did on 11 Dec 2026), so the rider can mark one
+     * as a walk: it stays in the Rides list, greyed, and leaves totals, stats and streaks. Marking it back undoes it.
+     */
+    private View walkToggle(RideRecord r) {
+        TextView t = Ui.label(this, r.walk ? "Marked as a walk, so it's left out of totals, stats and streaks. Count it as a ride" : "Not a ride? Mark as a walk", 14, r.walk ? Ui.MUTED : Ui.TEAL);
+        t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        t.setOnClickListener(v -> {
+            RideDatabase db = new RideDatabase(this);
+            try { db.setWalk(r.id, !r.walk); } finally { db.close(); }
+            Toast.makeText(this, r.walk ? "Counted as a ride again" : "Marked as a walk", Toast.LENGTH_SHORT).show();
+            recreate();
+        });
+        return t;
     }
 
     private View dayCard(List<RideRecord> sameDay, RideRecord r, long now, ZoneId zone) {

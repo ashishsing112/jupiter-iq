@@ -6,10 +6,20 @@ public final class RideRecord {
     public final double gpsKm, maxSpeedKmh;
     public final Double scooterKm, odometerStartKm, odometerEndKm, coveragePct;
     public final String status, endReason, quality, scooterStatus;
+    /** Marked as a walk by the rider: listed in Rides, left out of totals, stats and streaks. */
+    public final boolean walk;
 
     public RideRecord(long id, long startMs, long endMs, long durationMs, long movingMs, long stationaryMs, double gpsKm,
                       double maxSpeedKmh, Double scooterKm, String scooterStatus, Double odometerStartKm, Double odometerEndKm,
                       Double coveragePct, String status, String endReason, String quality) {
+        this(id, startMs, endMs, durationMs, movingMs, stationaryMs, gpsKm, maxSpeedKmh, scooterKm, scooterStatus, odometerStartKm, odometerEndKm,
+                coveragePct, status, endReason, quality, false);
+    }
+
+    public RideRecord(long id, long startMs, long endMs, long durationMs, long movingMs, long stationaryMs, double gpsKm,
+                      double maxSpeedKmh, Double scooterKm, String scooterStatus, Double odometerStartKm, Double odometerEndKm,
+                      Double coveragePct, String status, String endReason, String quality, boolean walk) {
+        this.walk = walk;
         this.id = id; this.startMs = startMs; this.endMs = endMs; this.durationMs = durationMs; this.movingMs = movingMs;
         this.stationaryMs = stationaryMs; this.gpsKm = gpsKm; this.maxSpeedKmh = maxSpeedKmh; this.scooterKm = scooterKm;
         this.scooterStatus = scooterStatus; this.odometerStartKm = odometerStartKm; this.odometerEndKm = odometerEndKm;

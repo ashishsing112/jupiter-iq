@@ -100,6 +100,7 @@ def ride_summary(r):
         "gps_coverage_pct": round(r["gps_coverage_percentage"], 1) if r["gps_coverage_percentage"] is not None else None,
         "data_quality": r["data_quality_status"],
         "rejected_gps_points": r["rejected_points"],
+        "marked_walk": bool(r["walk"]) if "walk" in r.keys() else False,
     }
 
 

@@ -8,7 +8,7 @@ import java.util.*;
 
 public final class RideDatabase extends SQLiteOpenHelper {
     private static final String NAME = "jupiter_iq.db";
-    static final int SCHEMA_VERSION = 8;
+    static final int SCHEMA_VERSION = 9;
     // Dashboard photograph observed at approximately 17:47 IST on 28 Nov 2026.
     private static final long KNOWN_CALIBRATION_END_MS = 1_795_868_279_000L;
 
@@ -19,7 +19,7 @@ public final class RideDatabase extends SQLiteOpenHelper {
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE rides(id INTEGER PRIMARY KEY AUTOINCREMENT,start_ms INTEGER NOT NULL,end_ms INTEGER,distance_m REAL NOT NULL DEFAULT 0,duration_ms INTEGER NOT NULL DEFAULT 0,max_speed_mps REAL NOT NULL DEFAULT 0,avg_speed_mps REAL NOT NULL DEFAULT 0,status TEXT NOT NULL,session_closed_ms INTEGER,estimated_end_ms INTEGER,last_valid_gps_ms INTEGER,moving_duration_ms INTEGER NOT NULL DEFAULT 0,stationary_duration_ms INTEGER NOT NULL DEFAULT 0,gps_unavailable_duration_ms INTEGER NOT NULL DEFAULT 0,termination_reason TEXT,termination_confidence TEXT,gps_coverage_percentage REAL,data_quality_status TEXT NOT NULL DEFAULT 'unknown',rejected_points INTEGER NOT NULL DEFAULT 0,rejected_distance_m REAL NOT NULL DEFAULT 0,"
-                + NATIVE_COLUMNS + ")");
+                + NATIVE_COLUMNS + "," + WALK_COLUMN + ")");
         db.execSQL("CREATE TABLE location_points(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER NOT NULL,timestamp_ms INTEGER NOT NULL,latitude REAL NOT NULL,longitude REAL NOT NULL,accuracy_m REAL,speed_mps REAL,altitude_m REAL,FOREIGN KEY(ride_id) REFERENCES rides(id))");
         db.execSQL("CREATE TABLE telemetry(id INTEGER PRIMARY KEY AUTOINCREMENT,ride_id INTEGER,timestamp_ms INTEGER NOT NULL,characteristic TEXT NOT NULL,hex TEXT NOT NULL,frame_type TEXT,candidate_speed_kmh INTEGER,gps_speed_kmh REAL)");
         db.execSQL("CREATE TABLE fuel_records(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp_ms INTEGER NOT NULL,litres REAL NOT NULL,cost REAL NOT NULL,odometer_km REAL,notes TEXT," + FUEL_COLUMNS + ")");
@@ -63,7 +63,11 @@ public final class RideDatabase extends SQLiteOpenHelper {
         if (oldVersion == 6) backfillNativeDistances(db);
         // Schema 8: whether a fill-up filled the tank (null for earlier ones: not recorded) and where its odometer came from.
         if (oldVersion < 8) for (String column : FUEL_COLUMNS.split(",")) db.execSQL("ALTER TABLE fuel_records ADD COLUMN " + column);
+        // Schema 9: rides the rider marked as walks, kept but left out of totals, stats and streaks.
+        if (oldVersion < 9) db.execSQL("ALTER TABLE rides ADD COLUMN " + WALK_COLUMN);
     }
+
+    private static final String WALK_COLUMN = "walk INTEGER NOT NULL DEFAULT 0";
 
     private static final String FUEL_COLUMNS = "full_tank INTEGER,odometer_source TEXT";
 
@@ -336,23 +340,34 @@ public final class RideDatabase extends SQLiteOpenHelper {
         }
     }
 
-    private static final String RIDE_RECORD_COLUMNS = "id,start_ms,COALESCE(end_ms,start_ms+duration_ms),duration_ms,moving_duration_ms,stationary_duration_ms,distance_m,max_speed_mps,native_distance_km,native_distance_status,native_start_odometer_km,native_end_odometer_km,gps_coverage_percentage,status,termination_reason,data_quality_status";
+    private static final String RIDE_RECORD_COLUMNS = "id,start_ms,COALESCE(end_ms,start_ms+duration_ms),duration_ms,moving_duration_ms,stationary_duration_ms,distance_m,max_speed_mps,native_distance_km,native_distance_status,native_start_odometer_km,native_end_odometer_km,gps_coverage_percentage,status,termination_reason,data_quality_status,walk";
 
     private static Double nullableDouble(Cursor c, int i) { return c.isNull(i) ? null : c.getDouble(i); }
 
     private static RideRecord rideRecord(Cursor c) {
         return new RideRecord(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4), c.getLong(5), c.getDouble(6) / 1000.0,
                 c.getDouble(7) * 3.6, nullableDouble(c, 8), c.getString(9), nullableDouble(c, 10), nullableDouble(c, 11), nullableDouble(c, 12),
-                c.getString(13), c.getString(14), c.getString(15));
+                c.getString(13), c.getString(14), c.getString(15), c.getInt(16) == 1);
     }
 
-    /** All rides, newest first. */
-    public synchronized List<RideRecord> rideRecords() {
+    /** Rides newest first, leaving out the ones marked as walks: what totals, stats, streaks and Home count. */
+    public synchronized List<RideRecord> rideRecords() { return rideRecords("WHERE walk=0 "); }
+
+    /** Every ride newest first, walks included, for the Rides list. */
+    public synchronized List<RideRecord> rideRecordsWithWalks() { return rideRecords(""); }
+
+    private List<RideRecord> rideRecords(String where) {
         ArrayList<RideRecord> out = new ArrayList<>();
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT " + RIDE_RECORD_COLUMNS + " FROM rides ORDER BY start_ms DESC", null)) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT " + RIDE_RECORD_COLUMNS + " FROM rides " + where + "ORDER BY start_ms DESC", null)) {
             while (c.moveToNext()) out.add(rideRecord(c));
         }
         return out;
+    }
+
+    /** Marks a ride as a walk, or back as a ride. Nothing else about it changes. */
+    public synchronized void setWalk(long rideId, boolean walk) {
+        ContentValues v = new ContentValues(); v.put("walk", walk ? 1 : 0);
+        getWritableDatabase().update("rides", v, "id=?", new String[]{Long.toString(rideId)});
     }
 
     public synchronized RideRecord rideRecord(long id) {

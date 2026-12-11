@@ -12,7 +12,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Rides tab: every ride grouped by day, each a card with its route. Totals and charts are on Stats.
+ * The Rides tab: every ride grouped by day, each a card with its route. Rides marked as walks stay listed, greyed,
+ * and are left out of totals. Totals and charts are on Stats.
  * A ride says how it ended only when something went wrong. Tap a ride to see it on Ride saved.
  */
 public class HistoryActivity extends ThemedActivity {
@@ -48,7 +49,7 @@ public class HistoryActivity extends ThemedActivity {
     @Override protected void onDestroy() { db.close(); super.onDestroy(); }
 
     private void reload() {
-        List<RideRecord> rides = db.rideRecords();
+        List<RideRecord> rides = db.rideRecordsWithWalks();
         long now = System.currentTimeMillis();
         empty.setVisibility(rides.isEmpty() ? View.VISIBLE : View.GONE);
         rows.clear();
@@ -118,7 +119,8 @@ public class HistoryActivity extends ThemedActivity {
             km.setText(RideHistory.distance(r.distanceKm()));
             String problem = problem(r);
             note.setVisibility(problem == null ? GONE : VISIBLE);
-            note.setTextColor(r.recording() ? Ui.TEAL : r.legacy() ? Ui.MUTED : Ui.AMBER);
+            note.setTextColor(r.recording() ? Ui.TEAL : r.legacy() || r.walk ? Ui.MUTED : Ui.AMBER);
+            km.setTextColor(r.walk ? Ui.MUTED : Ui.INK); times.setTextColor(r.walk ? Ui.MUTED : Ui.INK);
             if (problem != null) note.setText(problem);
         }
     }
@@ -126,6 +128,7 @@ public class HistoryActivity extends ThemedActivity {
     /** What the rider should know about a ride's data, or null when it was recorded cleanly. */
     static String problem(RideRecord r) {
         if (r.recording()) return "Recording now";
+        if (r.walk) return "Walk: not counted in totals";
         if (r.legacy()) return "Early recording, before moving time was measured";
         if (r.coveragePct != null && r.coveragePct < 5 && r.distanceFromScooter()) return "No GPS: speedometer only";
         if ("partial".equals(r.scooterStatus)) return RideHistory.endReason(r.endReason) + " · scooter data partial";

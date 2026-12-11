@@ -5,14 +5,18 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.30.1-no-walks` (installed 10 December 2026)\
-**Version code:** 61 (database schema 8)\
+**Built version:** `0.31.0-mark-walks` (installed 10 December 2026)\
+**Version code:** 62 (database schema 9)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — walks no longer become rides (v0.30.1, 11 December 2026)**
+## **Latest update — mark a ride as a walk (v0.31.0, 11 December 2026)**
+
+Ride saved has "Not a ride? Mark as a walk". Walks stay in Rides, greyed, and are left out of Home, Stats and streaks. Schema 9 adds `rides.walk`. The two walks of 11 December are marked. See [JUPITER-IQ-v0.31.0-CHANGELOG.md](JUPITER-IQ-v0.31.0-CHANGELOG.md).
+
+## **Walks no longer become rides (v0.30.1, 11 December 2026)**
 
 Without the scooter connected, a ride starts only when GPS reads 15 km/h on two fixes in a row. With the scooter connected, 5 km/h still starts one. Two walks on 11 December (rides 37 and 39) prompted it. See [JUPITER-IQ-v0.30.1-CHANGELOG.md](JUPITER-IQ-v0.30.1-CHANGELOG.md).
 

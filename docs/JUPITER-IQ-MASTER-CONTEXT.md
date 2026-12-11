@@ -114,7 +114,7 @@ The same day showed that ride detection waited for GPS fixes: with the phone in 
 
 ## **Earlier update — scooter picker (v0.14.0, installed 3 December 2026)**
 
-Monitoring no longer has to look for the built-in address `9A:3E:C9:64:E0:58`. More → Choose scooter scans for 15 seconds with monitoring off, lists likely scooters first (TVS service advertised, or a TVS/Jupiter/Ntorq/SmartXonnect name), and saves the tapped device as the scooter; Switch back returns to the previous one. All scooters share one history, and the decoding has only been checked on the original scooter. The phone's Bluetooth log shows the original scooter advertises as `TVSNT0GES5291` (once `TVSHD0GES5291`) and is not paired: the app connects without pairing. Scanning and listing were checked on the phone; seeing the scooter in the list was not, because it was out of range. See [JUPITER-IQ-v0.14.0-CHANGELOG.md](JUPITER-IQ-v0.14.0-CHANGELOG.md).
+Monitoring no longer has to look for the original scooter's built-in address. More → Choose scooter scans for 15 seconds with monitoring off, lists likely scooters first (TVS service advertised, or a TVS/Jupiter/Ntorq/SmartXonnect name), and saves the tapped device as the scooter; Switch back returns to the previous one. All scooters share one history, and the decoding has only been checked on the original scooter. The phone's Bluetooth log shows the original scooter advertises a TVS name ending in its serial (names in the private notes) and is not paired: the app connects without pairing. Scanning and listing were checked on the phone; seeing the scooter in the list was not, because it was out of range. See [JUPITER-IQ-v0.14.0-CHANGELOG.md](JUPITER-IQ-v0.14.0-CHANGELOG.md).
 
 ## **Earlier update — ride-focused dashboard (v0.13.0, installed 3 December 2026)**
 
@@ -150,7 +150,7 @@ Other changes since 28 Nov: v0.7.2 import file names, v0.7.3 GPS reported at sta
 
 ## **Earlier update — v0.7.1 status heartbeat**
 
-On 28 November 2026 the `5B 4A` layout was read directly from the existing decompiled TVS Connect source (`~/jupiter-iq/analysis/deep-v1/jadx-sources/com.tvs.bluetooth.core.utils.BlePacketsProvider.java`, `sendJupiterMobileData()`). The v0.5 packet is byte-identical to TVS Connect's default when it has no phone data. Byte 3 is the overspeed alert limit, which defaults to 120 unless the alert is set in TVS Connect. All Jupiter variants (U279, U566, U745) use the padded 20-byte form.
+On 28 November 2026 the `5B 4A` layout was read directly from the existing decompiled official app (its packet-building class; the path and names are in the local private notes, `outputs/private/MASTER-CONTEXT-PRIVATE.md`). The v0.5 packet is byte-identical to TVS Connect's default when it has no phone data. Byte 3 is the overspeed alert limit, which defaults to 120 unless the alert is set in TVS Connect. All Jupiter variants (U279, U566, U745) use the padded 20-byte form.
 
 v0.7.1 adds an opt-in, off-by-default heartbeat that sends this packet at v0.5's cadence and stores every write as a TX raw packet. Verified locally: 17/17 tests, build and lint with 0 errors. Not yet verified on the phone or scooter. See `JUPITER-IQ-v0.7.1-CHANGELOG.md`.
 
@@ -284,8 +284,8 @@ Development agents should take this into account when proposing additional testi
 | Instrument cluster              | Bluetooth-enabled digital cluster |
 | Official application            | TVS Connect                       |
 | Official Android package        | `com.tvsm.connect`                |
-| Previously observed BLE name    | `TVSHD0GES5291`                   |
-| Previously observed BLE address | `9A:3E:C9:64:E0:58`               |
+| Previously observed BLE name    | In the local private notes        |
+| Previously observed BLE address | In the local private notes        |
 
 The exact cluster hardware variant and display capabilities should be verified before implementing cluster navigation.
 
@@ -294,8 +294,7 @@ The exact cluster hardware variant and display capabilities should be verified b
 | Parameter        | Value                                         |
 | ---------------- | --------------------------------------------- |
 | Manufacturer     | Samsung                                       |
-| Device           | Galaxy S25 Ultra                              |
-| Model            | `SM-S938B`                                    |
+| Device           | Samsung flagship (model in the private notes) |
 | Android version  | Reported Android 17                           |
 | Android SDK      | 37                                            |
 | Connectivity     | USB, Bluetooth LE, GPS                        |
@@ -309,7 +308,7 @@ Normal application operation must not require USB debugging or Developer Options
 
 | Parameter           | Value                |
 | ------------------- | -------------------- |
-| Device              | HP ProBook 445       |
+| Device              | Linux laptop         |
 | Operating system    | Ubuntu Linux         |
 | RAM                 | Approximately 14 GiB |
 | Java                | OpenJDK 17           |
@@ -327,7 +326,7 @@ Historical development environment values should be checked against the latest s
 ### **Android SDK location**
 
 ```
-/home/cdot/Android/Sdk
+~/Android/Sdk
 ```
 
 ### **Current working source**
@@ -335,7 +334,7 @@ Historical development environment values should be checked against the latest s
 Git repository, also on GitHub at `https://github.com/ashishsing112/jupiter-iq`:
 
 ```
-/home/cdot/Documents/Codex/2026-11-27/
+~/Documents/Codex/2026-11-27/
 referenced-chatgpt-conversation-this-is-an/
 ```
 
@@ -730,61 +729,7 @@ The next BLE investigation should start here rather than repeat the same passive
 
 ## **10. Important decompiled classes**
 
-### **Configuration and protocol**
-
-```
-com.tvs.bike.core.bikes.JupiterBLEConnectionConfig
-
-com.tvs.bike.core.protocol.jupiter.JupiterSpeedOMeter1
-com.tvs.bike.core.protocol.jupiter.JupiterSpeedOMeter2
-com.tvs.bike.core.protocol.jupiter.JupiterSpeedOMeter3
-com.tvs.bike.core.protocol.jupiter.JupiterSpeedOMeter4
-com.tvs.bike.core.protocol.jupiter.JupiterFrameIdentifier
-com.tvs.bike.core.protocol.jupiter.JupiterCalibrationResponse
-```
-
-### **BLE service and data flow**
-
-```
-com.tvs.ble.feature.bikewiseblehelpers.JupiterBleService
-
-com.tvs.ble.feature.datareceiver.JupiterClusterDataReceiver
-
-com.tvs.ble.feature.datasender.JupiterMobileToCluster
-```
-
-Other relevant classes:
-
-```
-BlePacketsProvider
-BleEngine
-BluetoothPeripheral
-BluetoothCentralManager
-```
-
-### **Navigation**
-
-```
-com.tvs.ble.feature.navigation.BleNavigationSendData
-
-com.tvs.ble.feature.navigation.framework.BleNavigationDataSourceImp
-
-com.tvs.bluetooth.core.navigation.usecase.BleNavigationUseCase
-
-ManeuverPictogramMappingState
-```
-
-### **Priority method tracing**
-
-```
-JupiterBleService.sendInitialDataPacket()
-
-JupiterMobileToCluster.sendMobileData()
-
-BlePacketsProvider.sendJupiterMobileData()
-
-BleEngine.writeCharacteristicToCentral()
-```
+The official app's class and method names (configuration, frame parsers, the BLE service, data receiver and sender, packet builder and navigation classes) are kept in the local private notes, `outputs/private/MASTER-CONTEXT-PRIVATE.md`, not in this public file. In outline: one configuration class, four speedometer frame parsers and a frame identifier, a calibration response, a BLE service, a cluster data receiver, a mobile-to-cluster sender, a packet builder, and three navigation classes with a pictogram mapping.
 
 Trace the actual implementation through to the byte-array construction and GATT transmission.
 
@@ -1990,14 +1935,7 @@ jupiter-1795772101858.csv
 jupiter-ble-v3.tar.gz
 ```
 
-Then trace:
-
-```
-JupiterBleService.sendInitialDataPacket()
-JupiterMobileToCluster.sendMobileData()
-BlePacketsProvider.sendJupiterMobileData()
-BleEngine.writeCharacteristicToCentral()
-```
+Then trace the initial-packet path from the BLE service through the mobile-to-cluster sender and packet builder to the characteristic write (method names in the local private notes).
 
 The earlier v0.5 experiment is the highest-value historical lead.
 

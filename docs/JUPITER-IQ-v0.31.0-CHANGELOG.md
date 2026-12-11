@@ -1,4 +1,4 @@
-# Jupiter IQ v0.31.0 Mark as walk
+# Jupiter IQ v0.31.0 Mark as walk (and v0.31.1 Not a ride)
 
 Build date: 11 December 2026  
 Package: `com.jupiteriq.app`  
@@ -27,3 +27,16 @@ Two walks on 11 December became rides. v0.30.1 stops most of them by needing 15 
 - Marked the two walks of 11 December (06:28 and 13:26) from their Ride saved screens:
   - Home's today went from "3 rides, 4.1 km" to "1 ride, 3.8 km", and the week from 35.5 to 35.2 km;
   - Rides lists both greyed as walks.
+
+## v0.31.1: "Not a ride" instead of "Walk"
+
+Version code 63. The rider preferred "Not a ride", since a ride left out of totals isn't always a walk. On screen:
+
+| Where | v0.31.0 | v0.31.1 |
+|---|---|---|
+| Ride saved link | Not a ride? Mark as a walk | Mark as not a ride |
+| Ride saved badge | Walk | Not a ride |
+| Once marked | Marked as a walk, so it's left out of … | Marked as not a ride, so it's left out of … |
+| Rides list | Walk: not counted in totals | Not a ride: not counted in totals |
+
+The database column stays `rides.walk`, so there's no schema change and the two marked rides keep their mark. Checked on the phone: both list rows, the marked ride's badge and line, and the link on an ordinary ride. 122/122 tests, lint 0 errors.

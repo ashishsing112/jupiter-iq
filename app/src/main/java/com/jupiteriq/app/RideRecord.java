@@ -6,7 +6,7 @@ public final class RideRecord {
     public final double gpsKm, maxSpeedKmh;
     public final Double scooterKm, odometerStartKm, odometerEndKm, coveragePct;
     public final String status, endReason, quality, scooterStatus;
-    /** Marked as a walk by the rider: listed in Rides, left out of totals, stats and streaks. */
+    /** Marked as not a ride by the rider (a walk, say): listed in Rides, left out of totals, stats and streaks. */
     public final boolean walk;
 
     public RideRecord(long id, long startMs, long endMs, long durationMs, long movingMs, long stationaryMs, double gpsKm,

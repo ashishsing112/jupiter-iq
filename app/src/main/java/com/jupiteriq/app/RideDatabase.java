@@ -63,7 +63,7 @@ public final class RideDatabase extends SQLiteOpenHelper {
         if (oldVersion == 6) backfillNativeDistances(db);
         // Schema 8: whether a fill-up filled the tank (null for earlier ones: not recorded) and where its odometer came from.
         if (oldVersion < 8) for (String column : FUEL_COLUMNS.split(",")) db.execSQL("ALTER TABLE fuel_records ADD COLUMN " + column);
-        // Schema 9: rides the rider marked as walks, kept but left out of totals, stats and streaks.
+        // Schema 9: rides the rider marked as not a ride (named walk when added), kept but left out of totals, stats and streaks.
         if (oldVersion < 9) db.execSQL("ALTER TABLE rides ADD COLUMN " + WALK_COLUMN);
     }
 
@@ -350,10 +350,10 @@ public final class RideDatabase extends SQLiteOpenHelper {
                 c.getString(13), c.getString(14), c.getString(15), c.getInt(16) == 1);
     }
 
-    /** Rides newest first, leaving out the ones marked as walks: what totals, stats, streaks and Home count. */
+    /** Rides newest first, leaving out the ones marked as not a ride: what totals, stats, streaks and Home count. */
     public synchronized List<RideRecord> rideRecords() { return rideRecords("WHERE walk=0 "); }
 
-    /** Every ride newest first, walks included, for the Rides list. */
+    /** Every ride newest first, including those marked as not a ride, for the Rides list. */
     public synchronized List<RideRecord> rideRecordsWithWalks() { return rideRecords(""); }
 
     private List<RideRecord> rideRecords(String where) {
@@ -364,7 +364,7 @@ public final class RideDatabase extends SQLiteOpenHelper {
         return out;
     }
 
-    /** Marks a ride as a walk, or back as a ride. Nothing else about it changes. */
+    /** Marks a ride as not a ride, or back as a ride. Nothing else about it changes. */
     public synchronized void setWalk(long rideId, boolean walk) {
         ContentValues v = new ContentValues(); v.put("walk", walk ? 1 : 0);
         getWritableDatabase().update("rides", v, "id=?", new String[]{Long.toString(rideId)});

@@ -5,16 +5,16 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 # **Jupiter IQ — Master Project Context**
 
 **Last updated:** 6 December 2026\
-**Built version:** `0.31.0-mark-walks` (installed 10 December 2026)\
-**Version code:** 62 (database schema 9)\
+**Built version:** `0.31.1-not-a-ride` (installed 10 December 2026)\
+**Version code:** 63 (database schema 9)\
 **Package:** `com.jupiteriq.app`\
 **Project stage:** MVP development and real-world validation\
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — mark a ride as a walk (v0.31.0, 11 December 2026)**
+## **Latest update — mark as not a ride (v0.31.0–v0.31.1, 11 December 2026)**
 
-Ride saved has "Not a ride? Mark as a walk". Walks stay in Rides, greyed, and are left out of Home, Stats and streaks. Schema 9 adds `rides.walk`. The two walks of 11 December are marked. See [JUPITER-IQ-v0.31.0-CHANGELOG.md](JUPITER-IQ-v0.31.0-CHANGELOG.md).
+Ride saved has "Mark as not a ride", called "Mark as a walk" in v0.31.0. Marked rides stay in Rides, greyed, and are left out of Home, Stats and streaks. Schema 9 adds `rides.walk`. The two walks of 11 December are marked. See [JUPITER-IQ-v0.31.0-CHANGELOG.md](JUPITER-IQ-v0.31.0-CHANGELOG.md).
 
 ## **Walks no longer become rides (v0.30.1, 11 December 2026)**
 

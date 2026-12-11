@@ -41,7 +41,7 @@ public class RideSummaryActivity extends ThemedActivity {
         int day = RidingStats.streakOn(rides, r.startMs, zone);
         boolean justSaved = !r.recording() && now - r.endMs < JUST_SAVED_MS;
         LinearLayout head = Ui.row(this); head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView badge = Ui.label(this, r.walk ? "Walk" : (justSaved ? "Ride saved" : r.recording() ? "Recording" : "Ride") + (day > 0 ? " · day " + day : ""), 13, r.walk ? Ui.INK : Ui.ON_CORAL);
+        TextView badge = Ui.label(this, r.walk ? "Not a ride" : (justSaved ? "Ride saved" : r.recording() ? "Recording" : "Ride") + (day > 0 ? " · day " + day : ""), 13, r.walk ? Ui.INK : Ui.ON_CORAL);
         badge.setTypeface(Ui.NUMBERS); Ui.box(badge, r.walk ? Ui.CARD_HI : Ui.CORAL, 999, 0); badge.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
         head.addView(badge);
         head.addView(new View(this), new LinearLayout.LayoutParams(0, 0, 1));
@@ -105,16 +105,17 @@ public class RideSummaryActivity extends ThemedActivity {
     }
 
     /**
-     * Without the scooter a walk can still look like a ride to GPS (two did on 11 Dec 2026), so the rider can mark one
-     * as a walk: it stays in the Rides list, greyed, and leaves totals, stats and streaks. Marking it back undoes it.
+     * Without the scooter a walk can still look like a ride to GPS (two did on 11 Dec 2026), so the rider can mark any
+     * ride as not a ride: it stays in the Rides list, greyed, and leaves totals, stats and streaks. Marking it back
+     * undoes it. Stored as {@code rides.walk}, the name it had in v0.31.0.
      */
     private View walkToggle(RideRecord r) {
-        TextView t = Ui.label(this, r.walk ? "Marked as a walk, so it's left out of totals, stats and streaks. Count it as a ride" : "Not a ride? Mark as a walk", 14, r.walk ? Ui.MUTED : Ui.TEAL);
+        TextView t = Ui.label(this, r.walk ? "Marked as not a ride, so it's left out of totals, stats and streaks. Count it as a ride" : "Mark as not a ride", 14, r.walk ? Ui.MUTED : Ui.TEAL);
         t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
         t.setOnClickListener(v -> {
             RideDatabase db = new RideDatabase(this);
             try { db.setWalk(r.id, !r.walk); } finally { db.close(); }
-            Toast.makeText(this, r.walk ? "Counted as a ride again" : "Marked as a walk", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, r.walk ? "Counted as a ride again" : "Marked as not a ride", Toast.LENGTH_SHORT).show();
             recreate();
         });
         return t;

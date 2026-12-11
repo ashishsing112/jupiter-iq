@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Rides tab: every ride grouped by day, each a card with its route. Rides marked as walks stay listed, greyed,
+ * The Rides tab: every ride grouped by day, each a card with its route. Rides marked as not a ride stay listed, greyed,
  * and are left out of totals. Totals and charts are on Stats.
  * A ride says how it ended only when something went wrong. Tap a ride to see it on Ride saved.
  */
@@ -128,7 +128,7 @@ public class HistoryActivity extends ThemedActivity {
     /** What the rider should know about a ride's data, or null when it was recorded cleanly. */
     static String problem(RideRecord r) {
         if (r.recording()) return "Recording now";
-        if (r.walk) return "Walk: not counted in totals";
+        if (r.walk) return "Not a ride: not counted in totals";
         if (r.legacy()) return "Early recording, before moving time was measured";
         if (r.coveragePct != null && r.coveragePct < 5 && r.distanceFromScooter()) return "No GPS: speedometer only";
         if ("partial".equals(r.scooterStatus)) return RideHistory.endReason(r.endReason) + " · scooter data partial";

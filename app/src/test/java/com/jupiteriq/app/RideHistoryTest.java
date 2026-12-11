@@ -69,10 +69,10 @@ public class RideHistoryTest {
         assertEquals("Mon, 30 Nov", RideHistory.dayInSentence(NOW - 2 * 86_400_000L, NOW, IST));
     }
 
-    @Test public void aRideMarkedAsAWalkSaysSoInTheRidesList() {
+    @Test public void aRideMarkedAsNotARideSaysSoInTheRidesList() {
         RideRecord walk = new RideRecord(39, 0, 104_000L, 104_000L, 30_000L, 30_000L, 0.24, 13.4, null, null, null, null, 54.8,
                 "interrupted", "gps_and_ble_unavailable", "interrupted", true);
         assertTrue(walk.walk);
-        assertEquals("Walk: not counted in totals", HistoryActivity.problem(walk));
+        assertEquals("Not a ride: not counted in totals", HistoryActivity.problem(walk));
     }
 }

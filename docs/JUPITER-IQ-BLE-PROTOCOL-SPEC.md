@@ -19,14 +19,16 @@ On 6 December 2026 this cost 4.5 minutes of reconnects (21 links, each dropped a
 
 ## Frame evidence
 
+The table keeps the early findings as they were checked. Where TVS Connect's parsers (10 December 2026, below) gave wider or different offsets, the row says what superseded it. The two-byte odometer and one-byte range readings agree with the wider fields while the odometer is under 6,553.5 km and the range under 256 km, which is why they matched the dashboard.
+
 | Field | Location | Status | Evidence |
 |---|---|---|---|
-| Odometer (0.1 km) | `5A 10` bytes 4–5, big-endian ÷ 10 | **Verified** | Matched four dashboard photographs exactly: 1235.0 (30 Nov 18:18), 1238.3 (20:16), 1240.0 (20:25), 1241.1 (1 Dec 09:48). Ride deltas agree with GPS: 3.3 vs 3.28 km, 1.7 vs 1.73 km. Lifetime vs Trip A unresolved: Trip A has never been reset, so both read the same. |
+| Odometer (0.1 km) | `5A 10` bytes 3–5, big-endian ÷ 10 (read as bytes 4–5 until 10 Dec 2026; superseded, see below) | **Verified** | Matched four dashboard photographs exactly: 1235.0 (30 Nov 18:18), 1238.3 (20:16), 1240.0 (20:25), 1241.1 (1 Dec 09:48). Ride deltas agree with GPS: 3.3 vs 3.28 km, 1.7 vs 1.73 km. Lifetime vs Trip A unresolved: Trip A has never been reset, so both read the same. |
 | Speed (km/h) | `5A 10` byte 2 | **GPS-correlated** | r = 0.96 against GPS over 6,214 frames. Reads slightly above GPS at speed (median 37 at 35–40 km/h GPS), as speedometers do. Not yet compared with the dashboard needle. |
 | Average economy (km/l) | `5A 19` byte 8 | **Verified** | 37 in every session; the dashboard showed 37 km/l. Also 37 in the 27 Nov v0.5 capture. |
-| Driving range (km) | `5A 19` byte 12 | **Verified** | 134 at the start of the 30 Nov 18:18 session and 127 on 1 Dec, both matching dashboard photographs. |
-| Possible RPM | `5A 10` bytes 16–17 | Candidate | Varies with riding (r = 0.51 with speed) but not yet mapped. |
-| `5A 18` | — | Candidate family | 4,596 frames on 30 Nov–1 Dec; TVS Connect names engine/injection data. Not decoded. |
+| Driving range (km) | `5A 19` bytes 11–12, big-endian (read as byte 12 until 10 Dec 2026; superseded, see below) | **Verified** | 134 at the start of the 30 Nov 18:18 session and 127 on 1 Dec, both matching dashboard photographs. |
+| Engine RPM | `5A 10` bytes 17–18 | From TVS Connect's parser | First guessed as bytes 16–17 (r = 0.51 with speed); superseded on 10 Dec 2026 by the parser offsets below. Idles near 1,800 and levels off near 4,500 on the 9 Dec ride. |
+| `5A 18` | bytes 7, 8, 11 | Partly decoded (10 Dec 2026) | Intake air and engine temperature (°C + 40) and battery (0.1 V), from TVS Connect's parser; the rest read 0 on this scooter. See below. |
 | `5A 11`, `5A 16`, `5A 7D`, `5B 42` | — | Candidate families | Low-frequency frames; not decoded. |
 | `5B 4A` (outgoing) | — | Layout from TVS Connect source | `BlePacketsProvider.sendJupiterMobileData()`: `5B 4A`, signal/battery, overspeed limit (default 120), temperature+40, 0, hh, mm, ss, AM/PM, missed calls, network type, day, month, yy, 0, voice assist, find-my-vehicle, 0 pad, `FF`. Sent only when the user enables the status heartbeat. |
 

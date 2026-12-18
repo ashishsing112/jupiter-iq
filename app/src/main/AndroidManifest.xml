@@ -8,6 +8,9 @@
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+ <!-- Monitoring started at boot can't use location until the app is opened, so it runs on Bluetooth alone till then. -->
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
  <!-- Only for OpenStreetMap tiles under the ride maps (More → Maps under routes). -->
@@ -30,7 +33,8 @@
 <activity android:name=".DataActivity" android:exported="false"/>
 <activity android:name=".SettingsActivity" android:exported="false"/>
 <activity android:name=".AdvancedActivity" android:exported="false"/>
- <service android:name=".RideMonitoringService" android:exported="false" android:foregroundServiceType="location"/>
+ <service android:name=".RideMonitoringService" android:exported="false" android:foregroundServiceType="location|connectedDevice"/>
+ <receiver android:name=".MonitoringRestartReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
  <service android:name=".MapsNavigationListener" android:exported="true" android:label="Jupiter IQ turn arrows" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"><intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter></service>
  </application>
 </manifest>

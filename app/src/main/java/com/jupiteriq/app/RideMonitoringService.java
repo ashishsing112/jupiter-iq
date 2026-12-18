@@ -12,11 +12,14 @@ import java.util.Locale;
 public final class RideMonitoringService extends Service implements LocationListener, RideDetector.Listener, BleManager.Listener {
     public static final String ACTION_START = "com.jupiteriq.app.START", ACTION_STOP = "com.jupiteriq.app.STOP", ACTION_STATE = "com.jupiteriq.app.STATE",
             ACTION_PAUSE_CHANGED = "com.jupiteriq.app.PAUSE_CHANGED";
+    /** Set by {@link MonitoringRestartReceiver}: "boot" or "app_update". */
+    public static final String EXTRA_STARTED_BY = "started_by";
     /** When true (default), GPS and the wake lock run only while the scooter is connected or a ride is active. */
     public static final String PREF_GPS_WITH_SCOOTER = "gps_only_with_scooter";
     /** When true (default), rides are detected and measured with the scooter's speedometer while it is connected. */
     public static final String PREF_SCOOTER_SPEED = "ride_speed_from_scooter";
     private static final String CHANNEL = "ride-monitoring";
+    private static final String GPS_WAITS_FOR_APP = "GPS: off until Jupiter IQ is opened";
     private static final int NOTIFICATION_ID = 60;
     private static final long WATCHDOG_MS = 10_000L, RECOVERY_COOLDOWN_MS = 30_000L, BLE_STATIONARY_STOP_MS = 60_000L;
     private static final long MAX_DISTANCE_GAP_MS = 120_000L, ROW_REFRESH_MS = 10_000L;
@@ -43,7 +46,7 @@ public final class RideMonitoringService extends Service implements LocationList
     private int gpsFixes, networkFixes, blePackets, rejectedPoints;
     private Location previous;
     private String bleState = "BLE: starting", gpsState = "GPS: acquiring";
-    private boolean shuttingDown, bleConnected, bleSeenDuringRide, bleStopScheduled, rideSpeedFromScooter;
+    private boolean shuttingDown, bleConnected, bleSeenDuringRide, bleStopScheduled, rideSpeedFromScooter, scooterCoveringForGps;
     // The last ride ended by a stop; its totals stay in the fields above until the next ride starts.
     private Long lastEndedRideId;
     private String lastEndReason;
@@ -58,6 +61,12 @@ public final class RideMonitoringService extends Service implements LocationList
     private long nativeOdometerWall, nativeSpeedWall, rideNativeStartWall, rideNativeEndWall, lastNativePublishElapsed, lastScooterSampleElapsed;
     // Standby: GPS off until the scooter's Bluetooth link appears.
     private boolean gpsActive;
+    /**
+     * Whether Android lets this service use location. Started at boot, before the app has been opened, it may not:
+     * monitoring then runs on the scooter's Bluetooth alone and the speedometer and odometer record rides, without a
+     * route, until the app is next opened.
+     */
+    private boolean locationAllowed;
     private long gpsOnElapsed, lastScooterElapsed;
     /** The scooter is left to TVS Connect: Bluetooth stays off and GPS records any ride. */
     private boolean scooterPaused;
@@ -122,8 +131,12 @@ public final class RideMonitoringService extends Service implements LocationList
         ble = new BleManager(this, this);
         locations = getSystemService(LocationManager.class);
         createChannel();
-        startForeground(NOTIFICATION_ID, notification("Preparing monitoring"));
-        db.addDiagnostic(null, "SERVICE_CREATE", "app=" + Ui.version(this) + " heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
+        String foreground = goForeground();
+        if (foreground == null) {
+            db.addDiagnostic(null, "SERVICE_START_REFUSED", "foreground service not allowed");
+            shuttingDown = true; stopSelf(); return;
+        }
+        db.addDiagnostic(null, "SERVICE_CREATE", "foreground=" + foreground + " app=" + Ui.version(this) + " heartbeat=" + getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(BleManager.PREF_STATUS_HEARTBEAT, false) + " device=" + Build.MANUFACTURER + " " + Build.MODEL + " sdk=" + Build.VERSION.SDK_INT + " battery=" + batteryPercent());
         IntentFilter bluetooth = new IntentFilter(android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(bluetoothReceiver, bluetooth, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(bluetoothReceiver, bluetooth);
         startSensors();
@@ -133,8 +146,32 @@ public final class RideMonitoringService extends Service implements LocationList
         String action = intent == null ? "restart-null" : String.valueOf(intent.getAction());
         db.addDiagnostic(rideId, "SERVICE_COMMAND", "action=" + action + " flags=" + flags + " start_id=" + startId);
         if (intent != null && ACTION_STOP.equals(intent.getAction())) { shutdown(); return START_NOT_STICKY; }
+        if (shuttingDown) return START_NOT_STICKY;
+        if (intent != null && intent.hasExtra(EXTRA_STARTED_BY)) db.addDiagnostic(null, "MONITORING_RESTARTED", "after=" + intent.getStringExtra(EXTRA_STARTED_BY) + " location=" + locationAllowed);
+        // Opening the app sends START, and with the app on screen Android allows location again.
+        if (!locationAllowed && "location".equals(goForeground())) {
+            db.addDiagnostic(rideId, "LOCATION_ALLOWED", "reason=app_opened");
+            if (gpsActive) { stopLocationUpdates(); registerLocationUpdates("location_allowed"); }
+        }
         if (intent != null && ACTION_PAUSE_CHANGED.equals(intent.getAction())) applyPause("requested");
         return START_STICKY;
+    }
+
+    /**
+     * Starts or upgrades the foreground service: with location if Android allows it, otherwise on Bluetooth alone.
+     * @return "location", "bluetooth", or null if neither was allowed
+     */
+    private String goForeground() {
+        Notification n = notification("Preparing monitoring");
+        if (Build.VERSION.SDK_INT < 34) { startForeground(NOTIFICATION_ID, n); locationAllowed = true; return "location"; }
+        try {
+            startForeground(NOTIFICATION_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION | android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+            locationAllowed = true; return "location";
+        } catch (RuntimeException locationRefused) {
+            locationAllowed = false;
+            try { startForeground(NOTIFICATION_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE); return "bluetooth"; }
+            catch (RuntimeException bluetoothRefused) { return null; }
+        }
     }
 
     private void startSensors() {
@@ -150,6 +187,11 @@ public final class RideMonitoringService extends Service implements LocationList
     }
 
     private boolean scooterSpeedPreferred() { return getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(PREF_SCOOTER_SPEED, true); }
+    /** The rider's Speed choice, overridden by the speedometer while GPS is quiet: see {@link SpeedSource#scooterDrives}. */
+    private boolean scooterDrives() {
+        long age = lastAuthoritativeElapsed == 0 ? Long.MAX_VALUE : SystemClock.elapsedRealtime() - lastAuthoritativeElapsed;
+        return SpeedSource.scooterDrives(scooterSpeedPreferred(), age);
+    }
     private long scooterSpeedAge() { return nativeSpeedKmh == null ? Long.MAX_VALUE : System.currentTimeMillis() - nativeSpeedWall; }
 
     private boolean standbyEnabled() { return getSharedPreferences("jupiter", MODE_PRIVATE).getBoolean(PREF_GPS_WITH_SCOOTER, true); }
@@ -191,7 +233,7 @@ public final class RideMonitoringService extends Service implements LocationList
         if (active) { acquireWakeLock(); gpsOnElapsed = SystemClock.elapsedRealtime(); registerLocationUpdates(reason); }
         else { stopLocationUpdates(); releaseWakeLock(); currentSpeed = rideSpeed = 0; previous = null; }
         db.addDiagnostic(rideId, active ? "GPS_ON" : "GPS_STANDBY", "reason=" + reason + " ble_connected=" + bleConnected + " bluetooth_on=" + !bluetoothOff());
-        setGpsState(active ? "GPS: acquiring" : "GPS: off • waiting for scooter");
+        setGpsState(!active ? "GPS: off • waiting for scooter" : locationAllowed ? "GPS: acquiring" : GPS_WAITS_FOR_APP);
         publish(stateLabel());
     }
 
@@ -202,6 +244,7 @@ public final class RideMonitoringService extends Service implements LocationList
 
     private void registerLocationUpdates(String reason) {
         if (!hasLocationPermission() || locations == null) { setGpsState("GPS: permission required"); return; }
+        if (!locationAllowed) { setGpsState(GPS_WAITS_FOR_APP); return; }
         try { locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, GPS_INTERVAL_MS, GPS_MIN_DISTANCE_M, this); } catch (IllegalArgumentException | SecurityException e) { db.addDiagnostic(rideId, "GPS_REGISTER_FAILED", "provider=gps reason=" + reason + " error=" + e.getClass().getSimpleName()); }
         try { locations.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5_000L, 5f, this); } catch (IllegalArgumentException | SecurityException e) { db.addDiagnostic(rideId, "GPS_REGISTER_FAILED", "provider=network reason=" + reason + " error=" + e.getClass().getSimpleName()); }
     }
@@ -223,6 +266,7 @@ public final class RideMonitoringService extends Service implements LocationList
         long gpsAge = elapsed - Math.max(lastGpsElapsed, gpsOnElapsed);
         long locationAge = elapsed - Math.max(lastAuthoritativeElapsed, gpsOnElapsed);
         if (!hasLocationPermission()) setGpsState("GPS: permission required");
+        else if (!locationAllowed) setGpsState(GPS_WAITS_FOR_APP);
         else if (!isGpsEnabled()) setGpsState("GPS: location services off");
         else if (lastGpsElapsed < gpsOnElapsed) setGpsState(gpsAge > 30_000L ? "GPS: no fix" : "GPS: acquiring");
         else if (gpsAge <= 10_000L) setGpsState("GPS: healthy");
@@ -230,11 +274,11 @@ public final class RideMonitoringService extends Service implements LocationList
         else if (gpsAge <= 120_000L) setGpsState("GPS: stale • recovering");
         else setGpsState("GPS: unavailable • recovering");
 
-        if (hasLocationPermission() && isGpsEnabled() && gpsAge >= 30_000L) recoverLocationUpdates("stale_" + gpsAge);
+        if (locationAllowed && hasLocationPermission() && isGpsEnabled() && gpsAge >= 30_000L) recoverLocationUpdates("stale_" + gpsAge);
         if (rideId == null) return;
 
         boolean locationStale = locationAge >= RideEndPolicy.GPS_STALE_MS;
-        boolean scooterLive = SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, nativeSpeedKmh, scooterSpeedAge());
+        boolean scooterLive = SpeedSource.useScooter(scooterDrives(), bleConnected, nativeSpeedKmh, scooterSpeedAge());
         detector.tick(wall, elapsed, locationStale && !scooterLive);
         if (locationStale && !bleConnected) {
             detector.markPossibleEnd();
@@ -286,8 +330,8 @@ public final class RideMonitoringService extends Service implements LocationList
         boolean wasOff = scooterOff.isOff();
         float gpsRideSpeed = scooterOff.rideSpeed(speed);
         if (wasOff && !scooterOff.isOff()) scooterOffCleared("vehicle_speed");
-        rideSpeedFromScooter = SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, nativeSpeedKmh, scooterSpeedAge());
-        rideSpeed = SpeedSource.rideSpeedMps(scooterSpeedPreferred(), bleConnected, nativeSpeedKmh, scooterSpeedAge(), gpsRideSpeed);
+        rideSpeedFromScooter = SpeedSource.useScooter(scooterDrives(), bleConnected, nativeSpeedKmh, scooterSpeedAge());
+        rideSpeed = SpeedSource.rideSpeedMps(scooterDrives(), bleConnected, nativeSpeedKmh, scooterSpeedAge(), gpsRideSpeed);
         if (fromGps) setGpsState("GPS: healthy"); else setGpsState("GPS: stale • network fallback");
 
         if (rideSpeed > RideDetector.STATIONARY_SPEED_MPS) {
@@ -438,7 +482,7 @@ public final class RideMonitoringService extends Service implements LocationList
         if (speed != null) {
             nativeSpeedKmh = speed; nativeSpeedWall = now;
             // Frames arrive far more often than GPS fixes, so the ride's top speed is taken from every one.
-            if (rideId != null && SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, speed, 0)) maxSpeed = Math.max(maxSpeed, speed / 3.6f);
+            if (rideId != null && SpeedSource.useScooter(scooterDrives(), bleConnected, speed, 0)) maxSpeed = Math.max(maxSpeed, speed / 3.6f);
             long elapsed = SystemClock.elapsedRealtime();
             if (elapsed - lastScooterSampleElapsed >= SpeedSource.SCOOTER_SAMPLE_MS) { lastScooterSampleElapsed = elapsed; sampleScooterSpeed(now, elapsed, speed); }
         }
@@ -469,10 +513,17 @@ public final class RideMonitoringService extends Service implements LocationList
 
     /**
      * Rides start and stop on the speedometer even when GPS has no fix: on 5 Dec 2026 a phone in power saving
-     * lost GPS for most of two trips, and as detection waited for fixes, neither became a ride.
+     * lost GPS for most of two trips, and as detection waited for fixes, neither became a ride. Riders who chose GPS
+     * speed get the same cover while GPS is quiet.
      */
     private void sampleScooterSpeed(long now, long elapsed, int speedKmh) {
-        if (!SpeedSource.useScooter(scooterSpeedPreferred(), bleConnected, speedKmh, 0)) return;
+        boolean drives = SpeedSource.useScooter(scooterDrives(), bleConnected, speedKmh, 0);
+        boolean covering = drives && !scooterSpeedPreferred();
+        if (covering != scooterCoveringForGps) {
+            scooterCoveringForGps = covering;
+            db.addDiagnostic(rideId, "SPEED_SOURCE", covering ? "speedometer covering for quiet GPS" : "back to GPS");
+        }
+        if (!drives) return;
         rideSpeedFromScooter = true; rideSpeed = speedKmh / 3.6f;
         if (rideSpeed > RideDetector.STATIONARY_SPEED_MPS) { lastMovingElapsed = elapsed; cancelBleStop(); }
         detector.sample(now, elapsed, rideSpeed);

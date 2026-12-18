@@ -12,7 +12,11 @@ It is intended to serve as the single source of project context for ChatGPT, Cod
 **Target vehicle:** TVS Jupiter 125 SmartXonnect\
 **Platform:** Native Android
 
-## **Latest update — mark as not a ride, with undo (v0.31.0–v0.31.2, 11 December 2026)**
+## **Latest update — never miss a ride (v0.32.0, 18 December 2026)**
+
+About 20 km went unrecorded between 11 and 18 December. With Speed set to GPS, the speedometer no longer waits: it drives ride detection whenever GPS has been quiet for 6 s and the scooter is connected. Monitoring also restarts after a phone restart or an app update, on Bluetooth alone until the app is opened if Android withholds location. See [JUPITER-IQ-v0.32.0-CHANGELOG.md](JUPITER-IQ-v0.32.0-CHANGELOG.md).
+
+## **Mark as not a ride, with undo (v0.31.0–v0.31.2, 11 December 2026)**
 
 Ride saved has "Mark as not a ride", called "Mark as a walk" in v0.31.0. Marked rides stay in Rides, greyed, and are left out of Home, Stats and streaks. An Undo bar follows every change, and "Count it as a ride" undoes it later. Schema 9 adds `rides.walk`. The two walks of 11 December are marked. See [JUPITER-IQ-v0.31.0-CHANGELOG.md](JUPITER-IQ-v0.31.0-CHANGELOG.md).
 

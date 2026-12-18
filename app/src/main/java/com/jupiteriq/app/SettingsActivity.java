@@ -32,7 +32,7 @@ public class SettingsActivity extends ThemedActivity {
         appearance.setText(theme == Ui.THEME_SYSTEM ? "System: follows the phone, " + (Ui.dark ? "dark" : "light") + " now" : Ui.THEME_NAMES[theme]);
         monitoring.setText(Monitoring.isOn(this) ? "On: rides record by themselves" : "Off until Jupiter IQ is next opened");
         gpsMode.setText(prefs().getBoolean(RideMonitoringService.PREF_GPS_WITH_SCOOTER, true) ? "Only while the scooter is on" : "Always on while monitoring");
-        speedSource.setText(prefs().getBoolean(RideMonitoringService.PREF_SCOOTER_SPEED, true) ? "Scooter speedometer (GPS if not connected)" : "GPS");
+        speedSource.setText(prefs().getBoolean(RideMonitoringService.PREF_SCOOTER_SPEED, true) ? "Scooter speedometer (GPS if not connected)" : "GPS (speedometer while GPS drops out)");
         maps.setText(MapTiles.enabled(this) ? "OpenStreetMap (online)" : "Off: routes only, nothing online");
     }
 

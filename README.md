@@ -49,7 +49,7 @@ Jupiter IQ exists to give the rider control over their own vehicle data, and a f
 
 | Feature | What it does | Status |
 |---|---|---|
-| Automatic rides | Start and stop on the scooter's speedometer when connected, or on GPS without it. Without the scooter, a ride starts only at 15 km/h, so walks aren't recorded | Working |
+| Automatic rides | Start and stop on the scooter's speedometer when connected, or on GPS without it. Without the scooter, a ride starts only at 15 km/h, so walks aren't recorded. If GPS drops out, the speedometer carries on, and monitoring restarts after a phone reboot | Working |
 | Always-on monitoring | Starts whenever the app opens; a foreground service with a GPS watchdog keeps recording in the background | Working |
 | Live riding screen | Speed gauge, distance, time, range, top and average speed, RPM, throttle, live economy, engine and air temperature, battery voltage | Working |
 | Home | Distance, rides, riding time and fuel cost for today, the week or the month; riding streak; last seven days; next odometer milestone; last ride | Working |
@@ -227,13 +227,13 @@ Measured from the phone's database on 11 December 2026: one Android phone and on
 | GPS coverage | Median 100 % across 28 rides over two minutes; 24 of them at 95 % or more |
 | Bluetooth connection | Median 0.24 s from connection attempt to link (37 connections since 6 Dec) |
 | First telemetry | Median 1.1 s from link to first scooter frame. The slowest tenth took up to 11 s, the silent-link drop |
-| Fuel economy | 31.7 km/l, full tank to full tank (5 Dec 2026) |
+| Fuel economy | 31.7 and 31.6 km/l on two tanks, full tank to full tank (5 and 18 Dec 2026). The scooter's own figure reads 37–38 |
 | Dashboard checks | Odometer, range and average economy matched dashboard photographs |
 | Turn arrows | Seen on the physical cluster |
 | Storage | Free up space took the app from 169 MB to about 30 MB, with all rides kept |
-| Automated tests | 122 JVM tests passing |
+| Automated tests | 123 JVM tests passing |
 
-**Not yet measured:** battery use, database growth per riding hour, and how often rides start and stop at exactly the right moment. Background reliability also isn't measured. It depends on the phone: on 8 December Force stops lost 13.4 km of rides, and the app doesn't restart after the phone reboots until it's opened.
+**Not yet measured:** battery use, database growth per riding hour, and how often rides start and stop at exactly the right moment. Background reliability also isn't measured. It depends on the phone: on 8 December Force stops lost 13.4 km of rides. Since v0.32.0 monitoring restarts after a reboot or an update.
 
 ## Build and installation
 
@@ -336,7 +336,7 @@ The copy is kept at `outputs/phone/jupiter-iq-latest.db`. Backups can be read di
 - **Tested on one scooter.** Other TVS models and cluster firmware versions are untested, and several scooters share one ride and fuel history.
 - **Unidentified fields.** Some proprietary Bluetooth fields are still unknown, including the fuel level, whose unit isn't known.
 - **Lightly validated fields.** The engine fields come from the official app's parsers and are plausible on real rides, but haven't been compared with an independent instrument. Phone status on the cluster isn't confirmed.
-- **Background recording depends on Android.** It needs the permissions and unrestricted battery use. Force stop ends monitoring, and the app doesn't restart monitoring after a reboot until it's opened.
+- **Background recording depends on Android.** It needs the permissions and unrestricted battery use. Force stop ends monitoring until the app is opened again. After a reboot monitoring restarts by itself, but Android may hold back GPS until the app is opened, so rides until then have no route.
 - **Ride detection is still being refined.** Without the scooter, a GPS ride is detected a median 14 s after pulling away.
 - **One connection at a time.** The scooter talks to one app at a time. Lend it to TVS Connect from More rather than force-stopping.
 - **Raw log storage.** The raw Bluetooth log uses a lot of storage. Old rides can only be re-analysed from what was captured and kept.
@@ -351,7 +351,7 @@ The copy is kept at `outputs/phone/jupiter-iq-latest.db`. Backups can be read di
 - [ ] Re-decode stored frames when decoders improve.
 
 **Rides**
-- [ ] Restart monitoring after a phone reboot.
+- [x] Restart monitoring after a phone reboot.
 - [ ] Improve ride classification and short-ride detection.
 - [ ] Add ride confidence measures.
 - [ ] Measure ride start and stop accuracy.
